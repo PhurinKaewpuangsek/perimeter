@@ -14,6 +14,7 @@ import { useSearchParams } from 'react-router-dom'
 import {
   X,
   MapPin,
+  BookOpen,
   CalendarPlus,
   CalendarBlank,
   GraduationCap,
@@ -37,6 +38,7 @@ import LoadingScreen from './LoadingScreen'
 import TopBar from './TopBar'
 import SearchBar from './SearchBar'
 import CategoryBadge from './CategoryBadge'
+import CategoryPinIcon from './CategoryPinIcon'
 import NavigationPanel from './NavigationPanel'
 import CategoryFilter from './CategoryFilter'
 import SearchResultList from './SearchResultList'
@@ -76,9 +78,9 @@ const NO_TIMETABLE_CATEGORIES = new Set(['toilet', 'stairs'])
 const CLOSURE_CLOCK_MS = 60_000
 // Example searches for the empty sidebar: one of each kind the search understands.
 const EXPLORE_EXAMPLES = [
-  { query: '116', hint: 'เลขห้อง' },
-  { query: 'ES357', hint: 'รหัสวิชา' },
-  { query: 'ห้องน้ำ', hint: 'สิ่งอำนวยความสะดวก' },
+  { query: '116', hint: 'เลขห้อง', pinCategory: 'lecture_room' },
+  { query: 'ES357', hint: 'รหัสวิชา', pinCategory: null },
+  { query: 'ห้องน้ำ', hint: 'สิ่งอำนวยความสะดวก', pinCategory: 'toilet' },
 ] as const
 
 // Short enough for a 375px screen, but still says course codes work: a tester on Android
@@ -239,7 +241,7 @@ function RoomDetailContent({
 
         {/* Quick Meta Chips: Category + Capacity */}
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <CategoryBadge category={room.category} />
+          <CategoryBadge category={room.category} name={room.nameThai} />
 
           {room.capacity !== undefined && (
             <span className="chip">
@@ -1112,7 +1114,7 @@ export default function MapPage() {
                     <div className="space-y-3">
                       <p className="text-button text-ink-2">แตะห้องบนแผนที่ หรือลองค้นหา</p>
                       <ul aria-label="ตัวอย่างการค้นหา" className="flex flex-wrap gap-2">
-                        {EXPLORE_EXAMPLES.map(({ query: example, hint }) => (
+                        {EXPLORE_EXAMPLES.map(({ query: example, hint, pinCategory }) => (
                           <li key={example}>
                             <button
                               type="button"
@@ -1121,8 +1123,18 @@ export default function MapPage() {
                                 setIsDropdownOpen(true)
                                 inputRef.current?.focus()
                               }}
-                              className="btn btn-secondary btn-sm"
+                              className="btn btn-secondary btn-sm pl-1.5 pr-3"
                             >
+                              {pinCategory ? (
+                                <CategoryPinIcon category={pinCategory} size="sm" />
+                              ) : (
+                                <span
+                                  aria-hidden="true"
+                                  className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-ink text-white"
+                                >
+                                  <BookOpen size={11} weight="fill" />
+                                </span>
+                              )}
                               <span className="text-ink">{example}</span>
                               <span className="font-normal text-ink-3">{hint}</span>
                             </button>

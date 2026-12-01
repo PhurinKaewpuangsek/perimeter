@@ -262,9 +262,10 @@ describe('WeeklyTimetable', () => {
       const card1 = within(summaryBtn).getByText('ST447').parentElement!
       const card2 = within(summaryBtn).getByText('ST657/ST688').parentElement!
 
-      // Rounded rectangle shape
-      expect(card1).toHaveClass('rounded')
-      expect(card2).toHaveClass('rounded')
+      // Square container + crisp compact blocks (Uber DesignMD)
+      expect(screen.getByTestId('compact-week-summary-card')).toHaveClass('rounded-none')
+      expect(card1).toHaveClass('rounded-xs')
+      expect(card2).toHaveClass('rounded-xs')
 
       // Solid color without left-edge stripe
       expect(card1.className).not.toContain('border-l-4')

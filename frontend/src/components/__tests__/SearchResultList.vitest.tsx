@@ -253,4 +253,22 @@ describe('SearchResultList exam dates', () => {
     await userEvent.setup().click(examBadge)
     expect(onSelectRoom).toHaveBeenCalledWith(room.id, 'EN101', 'exam')
   })
+
+  it('renders the matching circular category pin icon on each room result card', () => {
+    render(
+      <SearchResultList
+        rooms={[room]}
+        schedules={[]}
+        schedulesLoading={false}
+        schedulesError={null}
+        loading={false}
+        error={null}
+        onSelectRoom={vi.fn()}
+      />
+    )
+
+    const icon = screen.getByTestId('category-pin-icon')
+    expect(icon).toHaveStyle({ backgroundColor: '#7c3aed' })
+    expect(icon.querySelector('svg')).toBeInTheDocument()
+  })
 })

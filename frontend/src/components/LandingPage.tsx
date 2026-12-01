@@ -401,7 +401,7 @@ export default function LandingPage() {
               )}
             </div>
 
-            <CategoryBadge category={selectedRoom.category} className="mt-2.5" />
+            <CategoryBadge category={selectedRoom.category} name={selectedRoom.nameThai} className="mt-2.5" />
           </div>
 
           {/* Nearby Landmarks */}
