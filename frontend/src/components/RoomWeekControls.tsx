@@ -14,24 +14,24 @@ interface WeekNavigatorProps {
 export function WeekNavigator({ weekStart, thisWeekStart, onChange }: WeekNavigatorProps) {
   const isThisWeek = weekStart === thisWeekStart
   return (
-    <div role="group" aria-label="เลือกสัปดาห์" className="flex flex-wrap items-center gap-0.5 sm:gap-1">
+    <div role="group" aria-label="เลือกสัปดาห์" className="flex flex-wrap items-center gap-2">
       <button
         type="button"
         onClick={() => onChange(addDays(weekStart, -7))}
         aria-label="สัปดาห์ก่อน"
-        className="btn btn-ghost btn-icon-sm shrink-0"
+        className="btn btn-ghost btn-icon"
       >
         <CaretLeft size={14} weight="bold" />
       </button>
-      <div className="min-w-[6.75rem] sm:min-w-[7.5rem] px-0.5 text-center leading-tight" aria-live="polite">
-        <p className="whitespace-nowrap text-xs font-bold text-ink">{isThisWeek ? 'สัปดาห์นี้' : formatWeekRange(weekStart)}</p>
-        {isThisWeek && <p className="whitespace-nowrap text-[10px] text-ink-3">{formatWeekRange(weekStart)}</p>}
+      <div className="min-w-27 text-center sm:min-w-30" aria-live="polite">
+        <p className="whitespace-nowrap text-button font-medium text-ink">{isThisWeek ? 'สัปดาห์นี้' : formatWeekRange(weekStart)}</p>
+        {isThisWeek && <p className="whitespace-nowrap text-xs text-ink-3">{formatWeekRange(weekStart)}</p>}
       </div>
       <button
         type="button"
         onClick={() => onChange(addDays(weekStart, 7))}
         aria-label="สัปดาห์หน้า"
-        className="btn btn-ghost btn-icon-sm shrink-0"
+        className="btn btn-ghost btn-icon"
       >
         <CaretRight size={14} weight="bold" />
       </button>
@@ -39,7 +39,7 @@ export function WeekNavigator({ weekStart, thisWeekStart, onChange }: WeekNaviga
         <button
           type="button"
           onClick={() => onChange(thisWeekStart)}
-          className="btn btn-secondary btn-sm ml-0.5 shrink-0 px-2 py-0.5 text-[11px]"
+          className="btn btn-secondary shrink-0"
         >
           สัปดาห์นี้
         </button>

@@ -1,8 +1,12 @@
-import { describe, it, expect, afterEach } from 'vitest'
+import { describe, it, expect, afterEach, vi } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import WeeklyTimetable from '../WeeklyTimetable'
 import type { ScheduleSlot } from '../../types/schedule'
+
+vi.mock('../../hooks/useIsDesktop', () => ({
+  useIsDesktop: () => window.innerWidth >= 640,
+}))
 
 const slot = (overrides: Partial<ScheduleSlot>): ScheduleSlot => ({
   roomCode: 'LC3-103',
@@ -201,21 +205,20 @@ describe('WeeklyTimetable', () => {
         // Defaults to today (Wednesday 13 May) and shows full course code + time
         const wedTab = within(strip).getByRole('tab', { name: /วันพุธ 13 พ\.ค\./ })
         expect(wedTab).toHaveAttribute('aria-selected', 'true')
-        const agenda = screen.getByTestId('mobile-day-agenda')
-        expect(agenda).toHaveTextContent('13:00–14:30')
-        expect(agenda).toHaveTextContent('MA624')
+        expect(screen.getByTestId('mobile-day-agenda')).toHaveTextContent('13:00–14:30')
+        expect(screen.getByTestId('mobile-day-agenda')).toHaveTextContent('MA624')
 
-        // Tap Friday to see the exam with its explicit type badge and expand inline actions
+        // Tap Friday to see the exam with its explicit type badge.
         await user.click(within(strip).getByRole('tab', { name: /วันศุกร์ 15 พ\.ค\./ }))
+        const agenda = screen.getByTestId('mobile-day-agenda')
         expect(agenda).toHaveTextContent('ST326')
         expect(agenda).toHaveTextContent('สอบ')
-        await user.click(within(agenda).getByRole('button', { name: /ST326/ }))
-        expect(agenda).toHaveTextContent('ศ. 15 พ.ค. 2569 09:00–12:00')
-        expect(within(agenda).getByRole('button', { name: 'pin ST326' })).toBeInTheDocument()
+        expect(agenda).toHaveTextContent('09:00–12:00')
+        expect(within(agenda).queryByRole('button', { name: 'pin ST326' })).not.toBeInTheDocument()
 
         // Tap Sunday (empty day)
         await user.click(within(strip).getByRole('tab', { name: /วันอาทิตย์ 17 พ\.ค\./ }))
-        expect(agenda).toHaveTextContent('ห้องว่างทั้งวัน')
+        expect(screen.getByTestId('mobile-day-agenda')).toHaveTextContent('ห้องว่างทั้งวัน')
 
         // Switch to next week (18–24 May) where Monday has BAS350 exam, then back to this week
         await user.click(screen.getByRole('button', { name: 'สัปดาห์หน้า' }))
@@ -224,6 +227,7 @@ describe('WeeklyTimetable', () => {
 
         await user.click(screen.getByRole('button', { name: 'สัปดาห์นี้' }))
         expect(screen.getByText('11–17 พ.ค. 2569')).toBeInTheDocument()
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
         expect(within(screen.getByTestId('mobile-day-strip')).getByRole('tab', { name: /วันพุธ 13 พ\.ค\./ })).toHaveAttribute(
           'aria-selected',
           'true',
@@ -237,7 +241,7 @@ describe('WeeklyTimetable', () => {
       const originalInnerWidth = window.innerWidth
       window.innerWidth = 375
       try {
-        render(
+        const { rerender } = render(
           <WeeklyTimetable
             slots={SLOTS}
             layout="compact"
@@ -249,6 +253,40 @@ describe('WeeklyTimetable', () => {
         const friTab = within(screen.getByTestId('mobile-day-strip')).getByRole('tab', { name: /วันศุกร์ 15 พ\.ค\./ })
         expect(friTab).toHaveAttribute('aria-selected', 'true')
         expect(screen.getByTestId('mobile-day-agenda')).toHaveTextContent('ST326')
+
+        rerender(
+          <WeeklyTimetable
+            slots={SLOTS}
+            layout="compact"
+            roomCode="LC3-103"
+            today="2026-05-13"
+            focusDate="2026-05-11"
+          />,
+        )
+        expect(screen.getByRole('tab', { name: /วันจันทร์ 11 พ\.ค\./ })).toHaveAttribute('aria-selected', 'true')
+        expect(screen.getByTestId('mobile-day-agenda')).toHaveTextContent('CS101')
+      } finally {
+        window.innerWidth = originalInnerWidth
+      }
+    })
+
+    it('moves keyboard focus and the associated agenda with the selected day', async () => {
+      const originalInnerWidth = window.innerWidth
+      window.innerWidth = 375
+      try {
+        const user = userEvent.setup()
+        render(<WeeklyTimetable slots={SLOTS} layout="compact" today="2026-05-13" />)
+        const wednesday = screen.getByRole('tab', { name: /วันพุธ/ })
+        wednesday.focus()
+        await user.keyboard('{ArrowRight}')
+
+        const thursday = screen.getByRole('tab', { name: /วันพฤหัสบดี/ })
+        const panel = screen.getByRole('tabpanel', { name: /วันพฤหัสบดี/ })
+        expect(thursday).toHaveFocus()
+        expect(thursday).toHaveAttribute('aria-selected', 'true')
+        expect(thursday).toHaveAttribute('aria-controls', panel.id)
+        expect(wednesday).toHaveAttribute('tabindex', '-1')
+        expect(panel).toHaveTextContent('ห้องว่างทั้งวัน')
       } finally {
         window.innerWidth = originalInnerWidth
       }
