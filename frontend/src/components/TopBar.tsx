@@ -232,7 +232,11 @@ export default function TopBar({
               data-testid="back-to-home"
               aria-label={pathname === '/map' ? 'รีเซ็ตหน้าแผนที่' : 'กลับหน้าแผนที่'}
               title={pathname === '/map' ? 'รีเซ็ตหน้าแผนที่' : 'กลับหน้าแผนที่'}
-              onClick={() => {
+              onClick={(event) => {
+                if (
+                  event.defaultPrevented || event.button !== 0 ||
+                  event.metaKey || event.altKey || event.ctrlKey || event.shiftKey
+                ) return
                 setIsDrawerOpen(false)
                 onLogoClick?.()
               }}

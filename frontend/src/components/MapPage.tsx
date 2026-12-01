@@ -9,7 +9,7 @@
  * 3. Chronological Day-Grouped Schedule: Fixed 3-letter day codes (MON-SUN), Thai day badges with
  *    standard day colors, quick day filter pills, and cleaned non-redundant schedule cards.
  */
-import { useState, useMemo, useRef, useEffect, useCallback } from 'react'
+import { useState, useMemo, useRef, useEffect } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import {
   X,
@@ -450,15 +450,7 @@ export default function MapPage() {
   const routeState = useRoute(isNavigating ? routeFrom : null, routeTo)
 
   const inputRef = useRef<HTMLInputElement>(null)
-  const mapResetRef = useRef<() => void>(() => {})
-  const [mapResetCounter, setMapResetCounter] = useState(0)
-  const handleRegisterMapReset = useCallback((fn: () => void) => {
-    mapResetRef.current = fn
-  }, [])
-  useEffect(() => {
-    if (mapResetCounter === 0) return
-    mapResetRef.current?.()
-  }, [mapResetCounter])
+  const [mapResetRequest, setMapResetRequest] = useState(0)
   const sheetRef = useRef<HTMLDivElement>(null)
   const sheetContentRef = useRef<HTMLDivElement>(null)
   const touchStartRef = useRef<{
@@ -654,8 +646,7 @@ export default function MapPage() {
     setIsNavCollapsed(false)
     setCurrentFloor(1)
     setIsSidebarCollapsed(false)
-    setIsDrawerOpen(false)
-    setMapResetCounter((count) => count + 1)
+    setMapResetRequest((request) => request + 1)
   }
 
   function handleDismissDetailMobile() {
@@ -1027,7 +1018,7 @@ export default function MapPage() {
           sidebarWidth={isSidebarCollapsed ? 0 : 460}
           onSelectRoom={handleMapRoomSelect}
           onClearSelection={handleMapBackgroundClick}
-          onRegisterReset={handleRegisterMapReset}
+          resetRequest={mapResetRequest}
           viewMode={mapView}
           onViewModeChange={setMapView}
           hideBottomControls={isDesktop || (isNavigating && !isNavCollapsed)}
