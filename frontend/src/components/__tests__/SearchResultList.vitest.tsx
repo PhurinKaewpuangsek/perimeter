@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import SearchResultList from '../SearchResultList'
@@ -252,5 +252,46 @@ describe('SearchResultList exam dates', () => {
     const examBadge = screen.getByText('สอบ')
     await userEvent.setup().click(examBadge)
     expect(onSelectRoom).toHaveBeenCalledWith(room.id, 'EN101', 'exam')
+  })
+
+  it('calls onHoverRoom on hover/focus and clears on leave or click', async () => {
+    const onHoverRoom = vi.fn()
+    const onSelectRoom = vi.fn()
+    const user = userEvent.setup()
+
+    render(
+      <SearchResultList
+        rooms={[room]}
+        allRooms={[room]}
+        schedules={[]}
+        activityResults={[{ ...activity, roomCode: room.code }]}
+        schedulesLoading={false}
+        schedulesError={null}
+        loading={false}
+        error={null}
+        onSelectRoom={onSelectRoom}
+        onHoverRoom={onHoverRoom}
+      />,
+    )
+
+    const roomButton = screen.getByRole('button', { name: /LC3-103/ })
+    await user.hover(roomButton)
+    expect(onHoverRoom).toHaveBeenLastCalledWith(room.id)
+
+    fireEvent.mouseLeave(roomButton.closest('ul')!)
+    expect(onHoverRoom).toHaveBeenLastCalledWith(null)
+
+    fireEvent.focus(roomButton)
+    expect(onHoverRoom).toHaveBeenLastCalledWith(room.id)
+
+    await user.click(roomButton)
+    expect(onHoverRoom).toHaveBeenLastCalledWith(null)
+    expect(onSelectRoom).toHaveBeenCalledWith(room.id)
+
+    const activityItem = screen.getByText('Open House').closest('li')!
+    fireEvent.mouseEnter(activityItem)
+    expect(onHoverRoom).toHaveBeenLastCalledWith(room.id)
+    fireEvent.mouseLeave(activityItem.closest('ul')!)
+    expect(onHoverRoom).toHaveBeenLastCalledWith(null)
   })
 })

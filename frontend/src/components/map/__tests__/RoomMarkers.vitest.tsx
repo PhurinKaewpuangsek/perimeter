@@ -321,4 +321,32 @@ describe('RoomMarkers', () => {
     expect(marker).not.toHaveAttribute('data-closed')
     expect(marker).not.toHaveTextContent('ปิดชั่วคราว')
   })
+
+  it('promotes the hovered room pin on top and dims sibling markers (#228)', () => {
+    render(
+      <RoomMarkers
+        rooms={[
+          rooms[0],
+          {
+            ...rooms[0],
+            id: 'LC3-F1-R102',
+            code: 'LC3-102',
+            roomNumber: '102',
+            nameThai: 'ห้อง 102',
+            coordinates: { x: 400, y: 200 },
+          },
+        ]}
+        currentFloor={1}
+        floorConfig={getFloorConfig(1)}
+        selectedRoomId={null}
+        hoveredRoomId="LC3-F1-R101"
+        onSelectRoom={vi.fn()}
+      />
+    )
+
+    const hoveredPin = screen.getByTestId('room-hovered-pin')
+    expect(hoveredPin).toHaveTextContent('101')
+    expect(hoveredPin.querySelector('.map2d-hover-ring')).not.toBeNull()
+    expect(screen.getByRole('button', { name: 'ห้อง 102' })).toHaveAttribute('opacity', '0.42')
+  })
 })

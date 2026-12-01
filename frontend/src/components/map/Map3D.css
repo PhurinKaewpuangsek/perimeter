@@ -286,13 +286,66 @@
 .map3d-marker[aria-pressed='true'] .map3d-icon {
   box-shadow: 0 0 0 1.5px #ffffff;
 }
-.map3d-marker[data-compact='true']:not(:hover):not(:focus-visible) .map3d-marker-pill {
+/* Dim unselected/non-route pins when hovering a room in search results or start picker (#228). */
+.map3d-labels[data-has-hover='true']
+  .map3d-marker:not([data-hovered='true']):not([aria-pressed='true']):not([data-origin='true']):not(
+    [data-destination='true']
+  ) {
+  opacity: 0.42;
+  transition: opacity 180ms ease;
+}
+/* List-hovered marker: elevate above peers, invert to crisp monochrome black/white pill + white icon ring. */
+.map3d-marker[data-hovered='true'] {
+  z-index: 26;
+}
+.map3d-marker[data-hovered='true'] .map3d-marker-pill {
+  color: #ffffff;
+  background: #000000;
+  border: 1.5px solid #ffffff;
+  border-radius: 9999px;
+  padding: 5px 12px 5px 8px;
+  font-weight: 700;
+  transform: scale(1.12);
+  box-shadow:
+    0 6px 18px rgba(0, 0, 0, 0.34),
+    0 2px 4px rgba(0, 0, 0, 0.2);
+}
+.map3d-marker[data-hovered='true'] .map3d-icon {
+  box-shadow: 0 0 0 1.5px #ffffff;
+  transform: scale(1.08);
+}
+@keyframes map3d-hover-pulse {
+  0%,
+  100% {
+    transform: translate(-50%, -50%) scale(0.85);
+    opacity: 0.85;
+  }
+  50% {
+    transform: translate(-50%, -50%) scale(1.45);
+    opacity: 0.2;
+  }
+}
+.map3d-hover-ring {
+  position: absolute;
+  top: calc(100% + 16px);
+  left: 50%;
+  width: 22px;
+  height: 22px;
+  border-radius: 9999px;
+  border: 2px solid #000000;
+  background: rgba(0, 0, 0, 0.14);
+  transform: translate(-50%, -50%);
+  animation: map3d-hover-pulse 1.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  pointer-events: none;
+}
+.map3d-marker[data-compact='true']:not(:hover):not(:focus-visible):not([data-hovered='true'])
+  .map3d-marker-pill {
   display: none;
 }
-.map3d-marker[data-compact='true']:not(:hover):not(:focus-visible)::before {
+.map3d-marker[data-compact='true']:not(:hover):not(:focus-visible):not([data-hovered='true'])::before {
   display: none;
 }
-.map3d-marker[data-compact='true']:not(:hover):not(:focus-visible) {
+.map3d-marker[data-compact='true']:not(:hover):not(:focus-visible):not([data-hovered='true']) {
   z-index: 1;
   width: 24px;
   height: 24px;
@@ -303,10 +356,11 @@
   background: transparent;
   box-shadow: none;
 }
-.map3d-marker[data-compact='true']:not(:hover):not(:focus-visible) .map3d-icon {
+.map3d-marker[data-compact='true']:not(:hover):not(:focus-visible):not([data-hovered='true'])
+  .map3d-icon {
   display: none;
 }
-.map3d-marker[data-compact='true']:not(:hover):not(:focus-visible)::after {
+.map3d-marker[data-compact='true']:not(:hover):not(:focus-visible):not([data-hovered='true'])::after {
   content: '';
   position: absolute;
   bottom: 0;
@@ -505,5 +559,15 @@
 @media (pointer: coarse) {
   .map3d-hint {
     display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .map3d-marker-pill,
+  .map3d-icon,
+  .map3d-labels[data-has-hover='true'] .map3d-marker {
+    transition: none !important;
+  }
+  .map3d-hover-ring {
+    animation: none !important;
   }
 }

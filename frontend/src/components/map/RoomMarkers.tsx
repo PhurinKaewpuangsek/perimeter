@@ -19,12 +19,14 @@ import {
 } from '../../services/markerLayout'
 import type { LabelSide } from '../../services/markerLayout'
 import { PIN_RED, PIN_RED_DARK } from './routeGlyphs'
+import { BUILDING_ENTRANCES } from '../../services/routeService'
 
 export interface RoomMarkersProps {
   rooms: Room[]
   currentFloor: number
   floorConfig: FloorConfig
   selectedRoomId: string | null
+  hoveredRoomId?: string | null
   onSelectRoom: (roomId: string) => void
   /** Rooms staff have closed right now (#147): grey pin and "ปิดชั่วคราว" beside it. */
   closedRoomIds?: ReadonlySet<string>
@@ -137,6 +139,7 @@ function RoomMarkers({
   currentFloor,
   floorConfig,
   selectedRoomId,
+  hoveredRoomId = null,
   onSelectRoom,
   closedRoomIds = NO_CLOSED_ROOMS,
   destinationRoomId = null,
@@ -155,8 +158,31 @@ function RoomMarkers({
     [floorRooms, layoutScale, selectedRoomId, closedRoomIds]
   )
 
-  const dots = floorRooms.filter((room) => room.id !== selectedRoomId && layout.get(room.id)?.mode === 'dot')
-  const badges = floorRooms.filter((room) => room.id !== selectedRoomId && layout.get(room.id)?.mode === 'badge')
+  const hoveredRoom =
+    hoveredRoomId && hoveredRoomId !== selectedRoomId
+      ? floorRooms.find((room) => room.id === hoveredRoomId)
+      : undefined
+  const hoveredEntrance =
+    !hoveredRoom && hoveredRoomId
+      ? BUILDING_ENTRANCES.find(
+          (entrance) => entrance.id === hoveredRoomId && entrance.floor === currentFloor,
+        )
+      : undefined
+  const isSelectedHovered = Boolean(hoveredRoomId && hoveredRoomId === selectedRoomId)
+  const hasActiveHover = Boolean(hoveredRoom || hoveredEntrance || isSelectedHovered)
+
+  const dots = floorRooms.filter(
+    (room) =>
+      room.id !== selectedRoomId &&
+      room.id !== hoveredRoom?.id &&
+      layout.get(room.id)?.mode === 'dot',
+  )
+  const badges = floorRooms.filter(
+    (room) =>
+      room.id !== selectedRoomId &&
+      room.id !== hoveredRoom?.id &&
+      layout.get(room.id)?.mode === 'badge',
+  )
   const selected = floorRooms.filter((room) => room.id === selectedRoomId)
 
   const isClosed = (room: Room) => closedRoomIds.has(room.id)
@@ -192,7 +218,7 @@ function RoomMarkers({
       height={floorConfig.height}
       style={{ position: 'absolute', top: 0, left: 0, pointerEvents: 'none', overflow: 'visible' }}
     >
-      {/* Paint order: dots → badges (with labels) → selected. The layout guarantees no
+      {/* Paint order: dots → badges (with labels) → hovered → selected. The layout guarantees no
           label overlaps another marker, so labels never end up under a later one. */}
       {dots.map((room) => {
         const color = pinColor(room)
@@ -201,7 +227,8 @@ function RoomMarkers({
           <g
             key={room.id}
             {...interactiveProps(room, false)}
-            className="group"
+            className="group transition-opacity duration-150"
+            opacity={hasActiveHover ? 0.42 : 1}
             transform={`translate(${room.coordinates.x}, ${room.coordinates.y}) scale(${invScale})`}
           >
             <circle r={DOT_HIT_RADIUS} fill="transparent" />
@@ -235,7 +262,8 @@ function RoomMarkers({
           <g
             key={room.id}
             {...interactiveProps(room, false)}
-            className="group"
+            className="group transition-opacity duration-150"
+            opacity={hasActiveHover ? 0.42 : 1}
             transform={`translate(${room.coordinates.x}, ${room.coordinates.y}) scale(${invScale})`}
           >
             <g
@@ -264,6 +292,73 @@ function RoomMarkers({
         )
       })}
 
+      {hoveredRoom && (() => {
+        const color = pinColor(hoveredRoom)
+        const side = layout.get(hoveredRoom.id)?.label ?? 'right'
+        return (
+          <g
+            key={`hover-${hoveredRoom.id}`}
+            data-testid="room-hovered-pin"
+            {...interactiveProps(hoveredRoom, false)}
+            transform={`translate(${hoveredRoom.coordinates.x}, ${hoveredRoom.coordinates.y}) scale(${invScale})`}
+          >
+            <circle
+              className="map2d-hover-ring"
+              cx={0}
+              cy={10}
+              r={10}
+              fill="rgba(0,0,0,0.12)"
+              stroke="#000000"
+              strokeWidth={2}
+            />
+            <g transform="scale(1.22)" style={HOVER_ORIGIN}>
+              <path d={POI_SHADOW_PATH} fill="#000000" fillOpacity={0.28} />
+              <path d={POI_BADGE_PATH} fill="#000000" stroke="#ffffff" strokeWidth={1.5} />
+              <circle r={POI_INNER_RADIUS} fill={color} stroke="#ffffff" strokeWidth={1.2} />
+              {renderIcon(hoveredRoom, -BADGE_ICON_SIZE / 2, -BADGE_ICON_SIZE / 2, BADGE_ICON_SIZE)}
+            </g>
+            <MarkerLabel
+              text={markerText(hoveredRoom)}
+              side={side}
+              offset={POI_PIN_HALF_WIDTH * 1.22 + LABEL_GAP + 2}
+              y={0}
+              color={SELECTED_LABEL_COLOR}
+              bold
+            />
+          </g>
+        )
+      })()}
+
+      {hoveredEntrance && (
+        <g
+          key={`hover-${hoveredEntrance.id}`}
+          data-testid="room-hovered-pin"
+          aria-label={hoveredEntrance.label}
+          style={{ pointerEvents: 'none' }}
+          transform={`translate(${hoveredEntrance.coordinates.x}, ${hoveredEntrance.coordinates.y}) scale(${invScale})`}
+        >
+          <circle
+            className="map2d-hover-ring"
+            cx={0}
+            cy={0}
+            r={12}
+            fill="rgba(0,0,0,0.12)"
+            stroke="#000000"
+            strokeWidth={2}
+          />
+          <circle r={11} fill="#000000" stroke="#ffffff" strokeWidth={2} />
+          <circle r={4.2} fill="#ffffff" />
+          <MarkerLabel
+            text={hoveredEntrance.label}
+            side="right"
+            offset={16}
+            y={0}
+            color={SELECTED_LABEL_COLOR}
+            bold
+          />
+        </g>
+      )}
+
       {selected.map((room) => {
         const side = layout.get(room.id)?.label ?? 'right'
         const isDestination = room.id === destinationRoomId
@@ -273,6 +368,18 @@ function RoomMarkers({
             {...interactiveProps(room, true)}
             transform={`translate(${room.coordinates.x}, ${room.coordinates.y}) scale(${invScale})`}
           >
+            {isSelectedHovered && (
+              <circle
+                data-testid="room-hovered-pin"
+                className="map2d-hover-ring"
+                cx={0}
+                cy={0}
+                r={12}
+                fill="rgba(0,0,0,0.12)"
+                stroke="#000000"
+                strokeWidth={2}
+              />
+            )}
             {/* Elliptical ground shadow under the pin tip */}
             <ellipse
               data-testid="room-selected-halo"

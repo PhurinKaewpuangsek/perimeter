@@ -1,4 +1,4 @@
-import { act, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
@@ -94,7 +94,10 @@ const { default: MapPage } = await import('../MapPage')
 /** Make useIsDesktop() report a phone-width viewport (< 640px). */
 function mockViewport(isDesktop: boolean) {
   window.matchMedia = vi.fn().mockImplementation((query: string) => ({
-    matches: isDesktop,
+    matches:
+      query.includes('pointer: coarse') || query.includes('hover: none')
+        ? !isDesktop
+        : isDesktop,
     media: query,
     onchange: null,
     addEventListener: vi.fn(),
@@ -1009,6 +1012,22 @@ describe('MapPage navigation (issue #145)', () => {
     expect(rootZIndex(card)).toBeLessThan(rootZIndex(screen.getByTestId('map-top-bar')))
   })
 
+  it('highlights hovered entrance or room option in the NavigationPanel start dropdown (#228)', async () => {
+    mockViewport(true)
+    const user = await startNavigation()
+
+    const fromInput = screen.getByRole('textbox', { name: 'จุดเริ่มต้น' })
+    await user.click(fromInput)
+
+    const startList = screen.getByRole('list', { name: 'ตัวเลือกจุดเริ่มต้น' })
+    const entrance2Btn = within(startList).getByRole('button', { name: /ทางเข้าอาคาร 2/ })
+    fireEvent.mouseEnter(entrance2Btn)
+    expect(screen.getByTestId('room-hovered-pin')).toHaveTextContent('ทางเข้าอาคาร 2')
+
+    fireEvent.mouseLeave(startList)
+    expect(screen.queryByTestId('room-hovered-pin')).not.toBeInTheDocument()
+  })
+
   it('on mobile, collapsing the navigation sheet keeps the route active and can be expanded back', async () => {
     mockViewport(false)
     const user = await startNavigation()
@@ -1149,5 +1168,45 @@ describe('MapPage room closures (issue #147)', () => {
     renderMap('/map?room=LC3-F1-R121')
 
     expect(screen.queryByText('ปิดชั่วคราว')).not.toBeInTheDocument()
+  })
+
+  it('highlights the hovered pin and switches floors after a 250ms dwell, cancelling on early leave (#228)', async () => {
+    mockViewport(true)
+    const user = userEvent.setup()
+    renderMap('/map?q=CS102')
+
+    // Switch manually to 2nd Floor so Floor 1 rooms in results are cross-floor
+    await user.click(screen.getByRole('button', { name: '2nd Floor' }))
+    expect(screen.getByRole('button', { name: '2nd Floor' })).toHaveAttribute('aria-pressed', 'true')
+
+    const resultBtn = screen
+      .getAllByRole('button', { name: /ดูห้อง/ })
+      .find((b) => within(b).queryByText('LC3-121'))!
+    const resultList = resultBtn.closest('ul')!
+
+    vi.useFakeTimers()
+    try {
+      // Hovering briefly (< 250ms) and leaving must NOT switch floors
+      fireEvent.mouseEnter(resultBtn)
+      act(() => {
+        vi.advanceTimersByTime(150)
+      })
+      expect(screen.getByRole('button', { name: '2nd Floor' })).toHaveAttribute('aria-pressed', 'true')
+      fireEvent.mouseLeave(resultList)
+      act(() => {
+        vi.advanceTimersByTime(200)
+      })
+      expect(screen.getByRole('button', { name: '2nd Floor' })).toHaveAttribute('aria-pressed', 'true')
+
+      // Dwelling >= 250ms switches to Floor 1 and illuminates the hovered pin
+      fireEvent.mouseEnter(resultBtn)
+      act(() => {
+        vi.advanceTimersByTime(250)
+      })
+      expect(screen.getByRole('button', { name: '1st Floor' })).toHaveAttribute('aria-pressed', 'true')
+      expect(screen.getByTestId('room-hovered-pin')).toHaveTextContent('121')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

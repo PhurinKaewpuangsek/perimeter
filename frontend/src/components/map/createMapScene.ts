@@ -62,6 +62,7 @@ export function computeRouteRadius(zoom: number, isMobile: boolean): number {
 export interface MapScene {
   ready: Promise<void>;
   update: (state: MapState) => void;
+  setHoveredRoom?: (roomId: string | null) => void;
   reset: (smooth?: boolean) => void;
   frameRoute?: () => void;
   zoom: (factor: number) => void;
@@ -228,6 +229,24 @@ function buildMapScene(
   highlight.rotation.x = -Math.PI / 2;
   highlight.visible = false;
   scene.add(highlight);
+  const hoverHighlight = new THREE.Mesh(
+    new THREE.PlaneGeometry(1, 1),
+    new THREE.MeshBasicMaterial({
+      color: "#000000",
+      transparent: true,
+      opacity: 0.2,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    }),
+  );
+  hoverHighlight.rotation.x = -Math.PI / 2;
+  hoverHighlight.visible = false;
+  scene.add(hoverHighlight);
+  let hoveredRoomId: string | null = null;
+  let hoverEphemeral: {
+    button: HTMLButtonElement;
+    point: THREE.Vector3;
+  } | null = null;
   // Route: rebuilt only when the route or floor changes. Geometries are per build and
   // disposed on every rebuild; the material lives as long as the scene.
   const routeGroup = new THREE.Group();
@@ -514,6 +533,7 @@ function buildMapScene(
       const isAnchored =
         marker.button.dataset.origin === "true" ||
         marker.button.dataset.destination === "true";
+      const isHovered = marker.button.dataset.hovered === "true";
       const labelWidth = isAnchored
         ? Math.min(220, (marker.button.textContent?.length ?? 0) * 8.5 + 46)
         : Math.min(
@@ -544,22 +564,38 @@ function buildMapScene(
           Math.abs(p.y - y) < 16
         );
       });
-      if (!marker.selected && !isAnchored && occluded) {
+      if (!marker.selected && !isAnchored && !isHovered && occluded) {
         marker.button.hidden = true;
         continue;
       }
       marker.button.dataset.compact = String(
-        !marker.selected && !isAnchored && crowded,
+        !marker.selected && !isAnchored && !isHovered && crowded,
       );
-      const stemOffset = isAnchored ? 16 : 0;
-      if (!crowded || marker.selected || isAnchored)
+      const stemOffset = isAnchored || isHovered ? 16 : 0;
+      if (!crowded || marker.selected || isAnchored || isHovered)
         occupied.push({
           x,
           y,
           width: labelWidth,
-          height: marker.selected || isAnchored ? 50 : 24,
+          height: marker.selected || isAnchored || isHovered ? 50 : 24,
         });
       marker.button.style.transform = `translate(${x}px,${y}px) translate(-50%, calc(-100% - ${stemOffset}px))`;
+    }
+    if (hoverEphemeral) {
+      const screen = hoverEphemeral.point.clone().project(camera);
+      const x = ((screen.x + 1) * width) / 2,
+        y = ((1 - screen.y) * height) / 2;
+      const visible =
+        screen.z > -1 &&
+        screen.z < 1 &&
+        x > sidebarLeft &&
+        x < width &&
+        y > 0 &&
+        y < height;
+      hoverEphemeral.button.hidden = !visible;
+      if (visible) {
+        hoverEphemeral.button.style.transform = `translate(${x}px,${y}px) translate(-50%, calc(-100% - 16px))`;
+      }
     }
     if (!disposed && !contextLost && (idleOrbiting || glide || routeDraw)) {
       frame = requestAnimationFrame(draw);
@@ -1314,15 +1350,185 @@ function buildMapScene(
       routeKey = nextRoute;
     }
     addRouteLabels(state);
+    if (hoveredRoomId) {
+      applyHoveredRoom(false);
+    } else {
+      clearHoverDecorations();
+    }
     resize();
     // After the room focus above, so a new route (or a floor of it) wins the camera.
     if (nextRoute && nextRoute !== routeFocusKey) frameRoute(state);
     routeFocusKey = nextRoute;
     maybeStartIdleDemo();
   }
+
+  function clearHoverDecorations() {
+    for (const marker of markers) {
+      delete marker.button.dataset.hovered;
+    }
+    for (const el of labels.querySelectorAll(".map3d-hover-stem, .map3d-hover-ring")) {
+      el.remove();
+    }
+    hoverEphemeral?.button.remove();
+    hoverEphemeral = null;
+    delete labels.dataset.hasHover;
+    hoverHighlight.visible = false;
+  }
+
+  function appendHoverRing(button: HTMLButtonElement) {
+    const ring = document.createElement("span");
+    ring.className = "map3d-hover-ring";
+    ring.setAttribute("aria-hidden", "true");
+    button.append(ring);
+  }
+
+  function applyHoveredRoom(allowPan: boolean) {
+    clearHoverDecorations();
+    if (!hoveredRoomId || !root || disposed || !state) {
+      invalidate();
+      return;
+    }
+
+    let targetPoint: THREE.Vector3 | undefined;
+    const existing = markers.find((m) => m.button.dataset.roomId === hoveredRoomId);
+
+    if (existing) {
+      existing.button.dataset.hovered = "true";
+      labels.dataset.hasHover = "true";
+      if (!existing.button.querySelector(".map3d-pin-stem")) {
+        const stem = createStem();
+        stem.classList.add("map3d-hover-stem");
+        existing.button.append(stem);
+      }
+      appendHoverRing(existing.button);
+      targetPoint = existing.point;
+    } else {
+      const room = (state.rooms ?? []).find(
+        (r) => r.id === hoveredRoomId && r.floor === state?.currentFloor,
+      );
+      const entrance = !room
+        ? BUILDING_ENTRANCES.find(
+            (e) => e.id === hoveredRoomId && e.floor === state?.currentFloor,
+          )
+        : undefined;
+
+      if (room) {
+        const closed = state.closedRoomIds?.has(room.id) ?? false;
+        const point = svgToModel(room.floor, room.coordinates, 1.15);
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "map3d-marker";
+        btn.dataset.roomId = room.id;
+        btn.dataset.hovered = "true";
+        btn.dataset.ephemeralHover = "true";
+        btn.style.setProperty(
+          "--pin",
+          closed ? CLOSED_PIN_COLOR : getCategoryPinColor(room.category),
+        );
+        const pill = document.createElement("span");
+        pill.className = "map3d-marker-pill";
+        const safeId = typeof CSS !== "undefined" && typeof CSS.escape === "function" ? CSS.escape(room.id) : room.id;
+        const iconHolder = state.icons?.querySelector<HTMLElement>(
+          `[data-room-id="${safeId}"] svg`,
+        );
+        if (iconHolder) {
+          const disc = document.createElement("span");
+          disc.className = "map3d-icon";
+          disc.append(iconHolder.cloneNode(true));
+          pill.append(disc);
+        }
+        pill.append(getMarkerText(room, closed));
+        btn.append(pill);
+        const stem = createStem();
+        stem.classList.add("map3d-hover-stem");
+        btn.append(stem);
+        appendHoverRing(btn);
+        btn.addEventListener("click", (event) => {
+          event.stopPropagation();
+          state?.onSelectRoom(room.id);
+        });
+        labels.append(btn);
+        targetPoint = new THREE.Vector3(point.x, point.y, point.z);
+        hoverEphemeral = { button: btn, point: targetPoint };
+        labels.dataset.hasHover = "true";
+      } else if (entrance) {
+        const point = svgToModel(entrance.floor, entrance.coordinates, ROUTE_HEIGHT);
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "map3d-marker";
+        btn.dataset.roomId = entrance.id;
+        btn.dataset.hovered = "true";
+        btn.dataset.ephemeralHover = "true";
+        btn.style.pointerEvents = "none";
+        const pill = document.createElement("span");
+        pill.className = "map3d-marker-pill";
+        pill.append(createOriginGlyph());
+        pill.append(entrance.label);
+        btn.append(pill);
+        const stem = createStem();
+        stem.classList.add("map3d-hover-stem");
+        btn.append(stem);
+        appendHoverRing(btn);
+        labels.append(btn);
+        targetPoint = new THREE.Vector3(point.x, point.y, point.z);
+        hoverEphemeral = { button: btn, point: targetPoint };
+        labels.dataset.hasHover = "true";
+      } else {
+        invalidate();
+        return;
+      }
+    }
+
+    const area = ROOM_AREAS[hoveredRoomId];
+    if (area && area.floor === state.currentFloor && hoveredRoomId !== state.selectedRoomId) {
+      const a = svgToModel(area.floor, { x: area.x, y: area.y });
+      const b = svgToModel(area.floor, {
+        x: area.x + area.width,
+        y: area.y + area.height,
+      });
+      hoverHighlight.position.set((a.x + b.x) / 2, a.y + 0.01, (a.z + b.z) / 2);
+      hoverHighlight.scale.set(b.x - a.x, b.z - a.z, 1);
+      hoverHighlight.visible = true;
+    }
+
+    if (allowPan && targetPoint) {
+      const width = host.clientWidth;
+      const height = host.clientHeight;
+      if (width > 1 && height > 1) {
+        const sidebarLeft =
+          width >= 640
+            ? (state.sidebarWidth ?? (state.mode === "admin" ? 460 : 400))
+            : 0;
+        const screen = targetPoint.clone().project(camera);
+        const x = ((screen.x + 1) * width) / 2;
+        const y = ((1 - screen.y) * height) / 2;
+        const offScreen =
+          screen.z <= -1 ||
+          screen.z >= 1 ||
+          x < sidebarLeft + 44 ||
+          x > width - 44 ||
+          y < 56 ||
+          y > height - 64;
+        if (offScreen) {
+          stopIdleDemo();
+          const nextTarget = new THREE.Vector3(targetPoint.x, controls.target.y, targetPoint.z);
+          const nextPos = camera.position.clone().add(nextTarget.clone().sub(controls.target));
+          startCameraGlide(nextTarget, nextPos, camera.zoom);
+        }
+      }
+    }
+
+    invalidate();
+  }
+
   return {
     ready,
     update,
+    setHoveredRoom(roomId) {
+      if (hoveredRoomId === roomId) return;
+      hoveredRoomId = roomId;
+      applyHoveredRoom(true);
+    },
     reset: (smooth = true) => reset(smooth),
     getNorthHeading,
     onHeadingChange(listener) {
@@ -1373,6 +1579,8 @@ function buildMapScene(
       routeArrowMaterial.dispose();
       highlight.geometry.dispose();
       highlight.material.dispose();
+      hoverHighlight.geometry.dispose();
+      hoverHighlight.material.dispose();
       beautyPass.dispose();
       contactPass.dispose();
       outputPass.dispose();

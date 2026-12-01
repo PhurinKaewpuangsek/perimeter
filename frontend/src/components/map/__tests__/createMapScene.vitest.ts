@@ -414,4 +414,54 @@ describe('createMapScene route (#145)', () => {
 
     map.dispose()
   })
+
+  it('highlights a hovered marker in place via setHoveredRoom without rebuilding markers and clears cleanly', async () => {
+    vi.stubGlobal('fetch', () =>
+      Promise.resolve({ ok: true, headers: new Headers(), body: null, arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)) }),
+    )
+    const host = document.createElement('div')
+    const map = createMapScene(host, vi.fn())
+    await map.ready
+
+    const testRooms: Room[] = [
+      { id: '101', code: '101', nameThai: 'ห้อง 101', floor: 1, coordinates: { x: 424, y: 280 }, category: 'lecture_room' } as Room,
+      { id: '102', code: '102', nameThai: 'ห้อง 102', floor: 1, coordinates: { x: 460, y: 280 }, category: 'lecture_room' } as Room,
+      { id: '201', code: '201', nameThai: 'ห้อง 201', floor: 2, coordinates: { x: 424, y: 280 }, category: 'lecture_room' } as Room,
+    ]
+
+    map.update({ rooms: testRooms, currentFloor: 1, selectedRoomId: null, onSelectRoom: vi.fn(), route: null })
+    const labels = host.querySelector<HTMLElement>('.map3d-labels')!
+    const markerBefore = host.querySelector<HTMLButtonElement>('[data-room-id="101"]')!
+
+    map.setHoveredRoom?.('101')
+    const markerAfter = host.querySelector<HTMLButtonElement>('[data-room-id="101"]')!
+    expect(markerAfter).toBe(markerBefore)
+    expect(markerAfter.dataset.hovered).toBe('true')
+    expect(labels.dataset.hasHover).toBe('true')
+    expect(markerAfter.querySelector('.map3d-hover-stem')).not.toBeNull()
+    expect(markerAfter.querySelector('.map3d-hover-ring')).not.toBeNull()
+
+    // Ephemeral entrance hover during navigation or normal explore creates a temporary marker that cleans up on null
+    map.setHoveredRoom?.('LC3_Junction_SM')
+    expect(markerAfter.dataset.hovered).toBeUndefined()
+    const ephemeralEntrance = host.querySelector<HTMLButtonElement>('[data-ephemeral-hover="true"][data-room-id="LC3_Junction_SM"]')
+    expect(ephemeralEntrance).not.toBeNull()
+    expect(ephemeralEntrance?.textContent).toContain('ทางเข้าอาคาร 1')
+
+    map.setHoveredRoom?.(null)
+    expect(labels.dataset.hasHover).toBeUndefined()
+    expect(host.querySelector('.map3d-hover-stem')).toBeNull()
+    expect(host.querySelector('.map3d-hover-ring')).toBeNull()
+    expect(host.querySelector('[data-ephemeral-hover="true"]')).toBeNull()
+
+    // Hover persists when switching to the target room's floor
+    map.setHoveredRoom?.('201')
+    expect(labels.dataset.hasHover).toBeUndefined()
+    map.update({ rooms: testRooms, currentFloor: 2, selectedRoomId: null, onSelectRoom: vi.fn(), route: null })
+    const floor2Marker = host.querySelector<HTMLButtonElement>('[data-room-id="201"]')
+    expect(floor2Marker?.dataset.hovered).toBe('true')
+    expect(labels.dataset.hasHover).toBe('true')
+
+    map.dispose()
+  })
 })

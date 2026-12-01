@@ -60,6 +60,7 @@ interface NavigationPanelProps {
   onFloorChange: (floor: number) => void
   onClose: () => void
   onSwapLocations?: () => void
+  onHoverRoom?: (roomId: string | null) => void
 }
 
 /** Pickup dot (Gradient Pink) and drop-off square (Gradient Orange-Yellow) matching Perimeter brand (#145). */
@@ -184,6 +185,7 @@ export default function NavigationPanel({
   onFloorChange,
   onClose,
   onSwapLocations,
+  onHoverRoom,
 }: NavigationPanelProps) {
   const inputRef = useRef<HTMLInputElement>(null)
   // null = not searching: the start field shows the picked start instead of a query.
@@ -214,6 +216,7 @@ export default function NavigationPanel({
   )
 
   function pickStart(id: string) {
+    onHoverRoom?.(null)
     onChangeFrom(id)
     setQuery(null)
     inputRef.current?.blur()
@@ -257,7 +260,10 @@ export default function NavigationPanel({
             <div
               className="min-w-0"
               onBlur={(event) => {
-                if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setQuery(null)
+                if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+                  onHoverRoom?.(null)
+                  setQuery(null)
+                }
               }}
             >
               <span className="mb-0.5 flex items-center gap-1 text-[11px] sm:text-xs text-ink-3">
@@ -276,6 +282,7 @@ export default function NavigationPanel({
                 variant="surface"
                 onKeyDown={(event) => {
                   if (event.key === 'Escape') {
+                    onHoverRoom?.(null)
                     setQuery(null)
                     inputRef.current?.blur()
                   }
@@ -293,6 +300,12 @@ export default function NavigationPanel({
               {isPickingStart && (
                 <ul
                   aria-label="ตัวเลือกจุดเริ่มต้น"
+                  onMouseLeave={() => onHoverRoom?.(null)}
+                  onBlur={(event) => {
+                    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+                      onHoverRoom?.(null)
+                    }
+                  }}
                   className="no-scrollbar mt-1 max-h-56 overflow-y-auto border border-line-soft bg-white shadow-floating"
                 >
                   {recentRoom && (
@@ -300,6 +313,8 @@ export default function NavigationPanel({
                       <button
                         type="button"
                         onMouseDown={(event) => event.preventDefault()}
+                        onMouseEnter={() => onHoverRoom?.(recentRoom.id)}
+                        onFocus={() => onHoverRoom?.(recentRoom.id)}
                         onClick={() => pickStart(recentRoom.id)}
                         className="flex min-h-10 sm:min-h-11 w-full items-center gap-3 px-3 py-2 text-left hover:bg-surface-2"
                       >
@@ -316,6 +331,8 @@ export default function NavigationPanel({
                       <button
                         type="button"
                         onMouseDown={(event) => event.preventDefault()}
+                        onMouseEnter={() => onHoverRoom?.(entrance.id)}
+                        onFocus={() => onHoverRoom?.(entrance.id)}
                         onClick={() => pickStart(entrance.id)}
                         className="flex min-h-10 sm:min-h-11 w-full items-center gap-3 px-3 py-2 text-left hover:bg-surface-2"
                       >
@@ -334,6 +351,8 @@ export default function NavigationPanel({
                       <button
                         type="button"
                         onMouseDown={(event) => event.preventDefault()}
+                        onMouseEnter={() => onHoverRoom?.(room.id)}
+                        onFocus={() => onHoverRoom?.(room.id)}
                         onClick={() => pickStart(room.id)}
                         className="flex min-h-10 sm:min-h-11 w-full items-center gap-3 px-3 py-2 text-left hover:bg-surface-2"
                       >
