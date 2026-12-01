@@ -44,6 +44,7 @@ const activity: ScheduleSlot = {
 describe('SearchResultList exam dates', () => {
   it('shows a direct exam card with date, time, room and navigation action', async () => {
     const onNavigateToRoom = vi.fn()
+    const onHoverLocation = vi.fn()
     const user = userEvent.setup()
 
     render(
@@ -59,12 +60,18 @@ describe('SearchResultList exam dates', () => {
         error={null}
         onSelectRoom={vi.fn()}
         onNavigateToRoom={onNavigateToRoom}
+        onHoverLocation={onHoverLocation}
       />
     )
 
     expect(screen.getByText('สอบ: BAS350')).toBeInTheDocument()
     expect(screen.getByText('จ. 18 พ.ค. 2569 09:00–12:00')).toBeInTheDocument()
     expect(screen.getByText('อาคาร LC3 ห้อง LC3-103 ชั้น 1')).toBeInTheDocument()
+    const examTitle = screen.getByText('สอบ: BAS350')
+    await user.hover(examTitle)
+    expect(onHoverLocation).toHaveBeenLastCalledWith(room.id)
+    await user.unhover(examTitle)
+    expect(onHoverLocation).toHaveBeenLastCalledWith(null)
     await user.click(screen.getByRole('button', { name: 'นำทางไปห้องสอบ LC3-103' }))
     expect(onNavigateToRoom).toHaveBeenCalledWith(room.id)
   })
@@ -254,8 +261,8 @@ describe('SearchResultList exam dates', () => {
     expect(onSelectRoom).toHaveBeenCalledWith(room.id, 'EN101', 'exam')
   })
 
-  it('calls onHoverRoom on hover/focus and clears on leave or click', async () => {
-    const onHoverRoom = vi.fn()
+  it('calls onHoverLocation on hover/focus and clears on leave or click', async () => {
+    const onHoverLocation = vi.fn()
     const onSelectRoom = vi.fn()
     const user = userEvent.setup()
 
@@ -270,28 +277,28 @@ describe('SearchResultList exam dates', () => {
         loading={false}
         error={null}
         onSelectRoom={onSelectRoom}
-        onHoverRoom={onHoverRoom}
+        onHoverLocation={onHoverLocation}
       />,
     )
 
     const roomButton = screen.getByRole('button', { name: /LC3-103/ })
     await user.hover(roomButton)
-    expect(onHoverRoom).toHaveBeenLastCalledWith(room.id)
+    expect(onHoverLocation).toHaveBeenLastCalledWith(room.id)
 
     fireEvent.mouseLeave(roomButton.closest('ul')!)
-    expect(onHoverRoom).toHaveBeenLastCalledWith(null)
+    expect(onHoverLocation).toHaveBeenLastCalledWith(null)
 
     fireEvent.focus(roomButton)
-    expect(onHoverRoom).toHaveBeenLastCalledWith(room.id)
+    expect(onHoverLocation).toHaveBeenLastCalledWith(room.id)
 
     await user.click(roomButton)
-    expect(onHoverRoom).toHaveBeenLastCalledWith(null)
+    expect(onHoverLocation).toHaveBeenLastCalledWith(null)
     expect(onSelectRoom).toHaveBeenCalledWith(room.id)
 
     const activityItem = screen.getByText('Open House').closest('li')!
     fireEvent.mouseEnter(activityItem)
-    expect(onHoverRoom).toHaveBeenLastCalledWith(room.id)
+    expect(onHoverLocation).toHaveBeenLastCalledWith(room.id)
     fireEvent.mouseLeave(activityItem.closest('ul')!)
-    expect(onHoverRoom).toHaveBeenLastCalledWith(null)
+    expect(onHoverLocation).toHaveBeenLastCalledWith(null)
   })
 })

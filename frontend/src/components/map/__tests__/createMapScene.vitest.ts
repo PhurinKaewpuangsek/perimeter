@@ -5,6 +5,7 @@ const gpu = vi.hoisted(() => ({
   composerThrows: false,
   rendererDispose: vi.fn(),
   passes: [] as unknown[],
+  camera: null as import('three').Camera | null,
 }))
 vi.mock('three', async (importOriginal) => {
   const three = await importOriginal<typeof import('three')>()
@@ -35,6 +36,9 @@ vi.mock('three/addons/postprocessing/EffectComposer.js', () => ({
 }))
 vi.mock('three/addons/postprocessing/RenderPass.js', () => ({
   RenderPass: class {
+    constructor(_scene: unknown, camera: import('three').Camera) {
+      gpu.camera = camera
+    }
     dispose() {}
   },
 }))
@@ -318,7 +322,7 @@ describe('createMapScene route (#145)', () => {
 
     // With route to 101: destination (101) and corridor room (104) are rendered; unrelated rooms (102, 103) hidden
     map.update({ rooms: testRooms, currentFloor: 1, selectedRoomId: '101', onSelectRoom: vi.fn(), route })
-    const roomMarkers = host.querySelectorAll<HTMLElement>('.map3d-marker[data-room-id]')
+    const roomMarkers = host.querySelectorAll<HTMLElement>('.map3d-marker[data-room-id]:not([data-origin="true"])')
     expect(roomMarkers).toHaveLength(2)
     const roomIds = Array.from(roomMarkers).map((m) => m.dataset.roomId)
     expect(roomIds).toContain('101')
@@ -415,7 +419,57 @@ describe('createMapScene route (#145)', () => {
     map.dispose()
   })
 
-  it('highlights a hovered marker in place via setHoveredRoom without rebuilding markers and clears cleanly', async () => {
+  it('reuses the route origin marker when its entrance is hovered', async () => {
+    vi.stubGlobal('fetch', () =>
+      Promise.resolve({ ok: true, headers: new Headers(), body: null, arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)) }),
+    )
+    const host = document.createElement('div')
+    const map = createMapScene(host, vi.fn())
+    await map.ready
+    map.update({ rooms: [], currentFloor: 1, selectedRoomId: null, onSelectRoom: vi.fn(), route })
+    const origin = host.querySelector<HTMLElement>('[data-origin="true"]')
+    expect(origin).not.toBeNull()
+    map.setHoveredLocation?.('LC3_Junction_SM')
+    expect(origin).toHaveAttribute('data-hovered', 'true')
+    expect(host.querySelector('[data-ephemeral-hover="true"]')).toBeNull()
+    map.dispose()
+  })
+
+  it('waits for hover to settle, cancels a sweep, and pans after a change of floor', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(prefers-reduced-motion: reduce)' }))
+    vi.stubGlobal('fetch', () =>
+      Promise.resolve({ ok: true, headers: new Headers(), body: null, arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)) }),
+    )
+    const host = document.createElement('div')
+    Object.defineProperties(host, { clientWidth: { value: 900 }, clientHeight: { value: 700 } })
+    const map = createMapScene(host, vi.fn())
+    await map.ready
+    const testRooms: Room[] = [
+      { id: '101', floor: 1, coordinates: { x: 2500, y: 1500 }, category: 'lecture_room' } as Room,
+      { id: '201', floor: 2, coordinates: { x: 2600, y: 1600 }, category: 'lecture_room' } as Room,
+    ]
+    const state = { rooms: testRooms, currentFloor: 1, selectedRoomId: null, onSelectRoom: vi.fn(), route: null }
+    map.update(state)
+    const camera = gpu.camera!
+    const initial = camera.position.clone()
+    map.setHoveredLocation?.('101')
+    vi.advanceTimersByTime(100)
+    expect(camera.position.equals(initial)).toBe(true)
+    map.setHoveredLocation?.(null)
+    vi.advanceTimersByTime(200)
+    expect(camera.position.equals(initial)).toBe(true)
+
+    map.setHoveredLocation?.('201')
+    map.update({ ...state, currentFloor: 2 })
+    const floorTwoStart = camera.position.clone()
+    vi.advanceTimersByTime(149)
+    expect(camera.position.equals(floorTwoStart)).toBe(true)
+    vi.advanceTimersByTime(1)
+    expect(camera.position.equals(floorTwoStart)).toBe(false)
+    map.dispose()
+  })
+
+  it('highlights a hovered marker in place via setHoveredLocation without rebuilding markers and clears cleanly', async () => {
     vi.stubGlobal('fetch', () =>
       Promise.resolve({ ok: true, headers: new Headers(), body: null, arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)) }),
     )
@@ -433,7 +487,7 @@ describe('createMapScene route (#145)', () => {
     const labels = host.querySelector<HTMLElement>('.map3d-labels')!
     const markerBefore = host.querySelector<HTMLButtonElement>('[data-room-id="101"]')!
 
-    map.setHoveredRoom?.('101')
+    map.setHoveredLocation?.('101')
     const markerAfter = host.querySelector<HTMLButtonElement>('[data-room-id="101"]')!
     expect(markerAfter).toBe(markerBefore)
     expect(markerAfter.dataset.hovered).toBe('true')
@@ -442,20 +496,20 @@ describe('createMapScene route (#145)', () => {
     expect(markerAfter.querySelector('.map3d-hover-ring')).not.toBeNull()
 
     // Ephemeral entrance hover during navigation or normal explore creates a temporary marker that cleans up on null
-    map.setHoveredRoom?.('LC3_Junction_SM')
+    map.setHoveredLocation?.('LC3_Junction_SM')
     expect(markerAfter.dataset.hovered).toBeUndefined()
     const ephemeralEntrance = host.querySelector<HTMLButtonElement>('[data-ephemeral-hover="true"][data-room-id="LC3_Junction_SM"]')
     expect(ephemeralEntrance).not.toBeNull()
     expect(ephemeralEntrance?.textContent).toContain('ทางเข้าอาคาร 1')
 
-    map.setHoveredRoom?.(null)
+    map.setHoveredLocation?.(null)
     expect(labels.dataset.hasHover).toBeUndefined()
     expect(host.querySelector('.map3d-hover-stem')).toBeNull()
     expect(host.querySelector('.map3d-hover-ring')).toBeNull()
     expect(host.querySelector('[data-ephemeral-hover="true"]')).toBeNull()
 
     // Hover persists when switching to the target room's floor
-    map.setHoveredRoom?.('201')
+    map.setHoveredLocation?.('201')
     expect(labels.dataset.hasHover).toBeUndefined()
     map.update({ rooms: testRooms, currentFloor: 2, selectedRoomId: null, onSelectRoom: vi.fn(), route: null })
     const floor2Marker = host.querySelector<HTMLButtonElement>('[data-room-id="201"]')

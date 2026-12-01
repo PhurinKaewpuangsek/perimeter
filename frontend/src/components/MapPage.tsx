@@ -30,7 +30,6 @@ import { useSchedules } from '../hooks/useSchedules'
 import { usePreloadImages } from '../hooks/usePreloadImages'
 import { useRoute } from '../hooks/useRoute'
 import {
-  BUILDING_ENTRANCES,
   BUILDING_ENTRANCE_FLOOR,
   BUILDING_ENTRANCE_ID,
   BUILDING_ENTRANCE_2_ID,
@@ -38,6 +37,7 @@ import {
 import { getEntranceLabel } from '../services/routeDisplay'
 import MapContainer from './map/MapContainer'
 import { FLOOR_CONFIGS } from './map/floorConfig'
+import { findHoverLocation } from './map/hoverLocation'
 import LoadingScreen from './LoadingScreen'
 import TopBar from './TopBar'
 import SearchBar from './SearchBar'
@@ -79,7 +79,7 @@ const NO_TIMETABLE_CATEGORIES = new Set(['toilet', 'stairs'])
  * cancel, or one that starts or ends, shows up without a page reload.
  */
 const CLOSURE_CLOCK_MS = 60_000
-export const HOVER_FLOOR_SWITCH_DELAY_MS = 250
+const HOVER_FLOOR_SWITCH_DELAY_MS = 250
 // Example searches for the empty sidebar: one of each kind the search understands.
 const EXPLORE_EXAMPLES = [
   { query: '116', hint: 'เลขห้อง' },
@@ -454,7 +454,7 @@ export default function MapPage() {
   const isNavigating = routeTo !== null
   const [isNavCollapsed, setIsNavCollapsed] = useState(false)
   const routeState = useRoute(isNavigating ? routeFrom : null, routeTo)
-  const [hoveredRoomId, setHoveredRoomId] = useState<string | null>(null)
+  const [hoveredLocationId, setHoveredLocationId] = useState<string | null>(null)
   const hoverFloorTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const inputRef = useRef<HTMLInputElement>(null)
@@ -508,8 +508,8 @@ export default function MapPage() {
   const isShowingMobileExplore =
     !isDesktop && isDropdownOpen && !hasActiveQueryOrFilter && !isNavigating && reminders.length > 0
   const isDetailOpen = Boolean(selectedRoom) && !isShowingSearchResults && !isNavigating
-  const effectiveHoveredRoomId =
-    isDesktop && (isShowingSearchResults || isNavigating) ? hoveredRoomId : null
+  const effectiveHoveredLocationId =
+    isDesktop && !isSidebarCollapsed && (isShowingSearchResults || isNavigating) ? hoveredLocationId : null
 
   const clearHoverFloorTimer = useCallback(() => {
     if (hoverFloorTimerRef.current !== null) {
@@ -519,42 +519,39 @@ export default function MapPage() {
   }, [])
 
   useEffect(() => {
-    if (!isShowingSearchResults && !isNavigating) {
+    if (!isDesktop || isSidebarCollapsed || (!isShowingSearchResults && !isNavigating)) {
       clearHoverFloorTimer()
     }
-  }, [isShowingSearchResults, isNavigating, clearHoverFloorTimer])
+  }, [isDesktop, isSidebarCollapsed, isShowingSearchResults, isNavigating, clearHoverFloorTimer])
 
   useEffect(() => () => clearHoverFloorTimer(), [clearHoverFloorTimer])
 
   const clearHover = useCallback(() => {
     clearHoverFloorTimer()
-    setHoveredRoomId(null)
+    setHoveredLocationId(null)
   }, [clearHoverFloorTimer])
 
   const handleManualFloorChange = useCallback(
     (floor: number) => {
-      clearHoverFloorTimer()
+      clearHover()
       setCurrentFloor(floor)
     },
-    [clearHoverFloorTimer],
+    [clearHover],
   )
 
-  const handleHoverRoom = useCallback(
-    (roomId: string | null) => {
+  const handleHoverLocation = useCallback(
+    (locationId: string | null) => {
       clearHoverFloorTimer()
       if (
-        roomId !== null &&
-        typeof window !== 'undefined' &&
-        window.matchMedia?.('(hover: none) and (pointer: coarse)').matches
+        !locationId || !isDesktop || isSidebarCollapsed ||
+        !window.matchMedia?.('(pointer: fine)').matches
       ) {
+        setHoveredLocationId(null)
         return
       }
-      setHoveredRoomId(roomId)
-      if (roomId === null) return
+      setHoveredLocationId(locationId)
 
-      const targetFloor =
-        BUILDING_ENTRANCES.find((entrance) => entrance.id === roomId)?.floor ??
-        rooms.find((room) => room.id === roomId)?.floor
+      const targetFloor = findHoverLocation(locationId, rooms)?.floor
       if (targetFloor !== undefined && targetFloor !== currentFloor) {
         hoverFloorTimerRef.current = setTimeout(() => {
           hoverFloorTimerRef.current = null
@@ -562,7 +559,7 @@ export default function MapPage() {
         }, HOVER_FLOOR_SWITCH_DELAY_MS)
       }
     },
-    [clearHoverFloorTimer, rooms, currentFloor],
+    [clearHoverFloorTimer, isDesktop, isSidebarCollapsed, rooms, currentFloor],
   )
 
   const searchResults = useMemo(
@@ -620,6 +617,7 @@ export default function MapPage() {
   function handleMapRoomSelect(roomId: string) {
     // While navigating, tapping a room makes it the new destination.
     if (isNavigating) {
+      clearHover()
       setRouteTo(roomId)
       setSelectedRoomId(roomId)
       return
@@ -1035,7 +1033,7 @@ export default function MapPage() {
       onFloorChange={handleManualFloorChange}
       onClose={handleClearRoute}
       onSwapLocations={handleSwapLocations}
-      onHoverRoom={isDesktop ? handleHoverRoom : undefined}
+      onHoverLocation={isDesktop ? handleHoverLocation : undefined}
     />
   )
 
@@ -1045,7 +1043,10 @@ export default function MapPage() {
       <TopBar
         sidebarWidth={isDesktop ? 460 : undefined}
         isSidebarCollapsed={isSidebarCollapsed}
-        onToggleSidebar={isDesktop ? () => setIsSidebarCollapsed((prev) => !prev) : undefined}
+        onToggleSidebar={isDesktop ? () => {
+          clearHover()
+          setIsSidebarCollapsed((prev) => !prev)
+        } : undefined}
         currentFloor={isDesktop ? currentFloor : undefined}
         onFloorChange={isDesktop ? handleManualFloorChange : undefined}
         mapView={isDesktop ? mapView : undefined}
@@ -1064,7 +1065,7 @@ export default function MapPage() {
           currentFloor={currentFloor}
           onFloorChange={handleManualFloorChange}
           selectedRoomId={selectedRoomId}
-          hoveredRoomId={effectiveHoveredRoomId}
+          hoveredLocationId={effectiveHoveredLocationId}
           isDetailOpen={isDetailOpen}
           sidebarWidth={isSidebarCollapsed ? 0 : 460}
           onSelectRoom={handleMapRoomSelect}
@@ -1096,10 +1097,12 @@ export default function MapPage() {
                       inputRef={inputRef}
                       value={query}
                       onChange={(newQuery) => {
+                        clearHover()
                         setQuery(newQuery)
                         setIsDropdownOpen(true)
                       }}
                       onClear={() => {
+                        clearHover()
                         setQuery('')
                         setIsDropdownOpen(false)
                       }}
@@ -1107,7 +1110,10 @@ export default function MapPage() {
                         setIsDropdownOpen(true)
                       }}
                       onKeyDown={(e) => {
-                        if (e.key === 'Escape') setIsDropdownOpen(false)
+                        if (e.key === 'Escape') {
+                          clearHover()
+                          setIsDropdownOpen(false)
+                        }
                       }}
                       isFilterOpen={isFilterExpanded}
                       hasActiveFilter={hasActiveFilter}
@@ -1125,6 +1131,7 @@ export default function MapPage() {
                       <CategoryFilter
                         value={categoryKey}
                         onChange={(newCategory) => {
+                          clearHover()
                           setCategoryKey(newCategory)
                           setIsDropdownOpen(true)
                         }}
@@ -1177,7 +1184,7 @@ export default function MapPage() {
                         error={error}
                         onSelectRoom={handleSelectRoom}
                         onNavigateToRoom={handleNavigate}
-                        onHoverRoom={handleHoverRoom}
+                        onHoverLocation={handleHoverLocation}
                       />
                     </div>
                   ) : (

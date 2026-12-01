@@ -339,7 +339,7 @@ describe('RoomMarkers', () => {
         currentFloor={1}
         floorConfig={getFloorConfig(1)}
         selectedRoomId={null}
-        hoveredRoomId="LC3-F1-R101"
+        hoveredLocationId="LC3-F1-R101"
         onSelectRoom={vi.fn()}
       />
     )

@@ -92,10 +92,12 @@ vi.mock('../../hooks/useRoute', () => ({
 const { default: MapPage } = await import('../MapPage')
 
 /** Make useIsDesktop() report a phone-width viewport (< 640px). */
-function mockViewport(isDesktop: boolean) {
+function mockViewport(isDesktop: boolean, hasFinePointer = isDesktop) {
   window.matchMedia = vi.fn().mockImplementation((query: string) => ({
     matches:
-      query.includes('pointer: coarse') || query.includes('hover: none')
+      query === '(pointer: fine)'
+        ? hasFinePointer
+        : query.includes('pointer: coarse') || query.includes('hover: none')
         ? !isDesktop
         : isDesktop,
     media: query,
@@ -1198,13 +1200,44 @@ describe('MapPage room closures (issue #147)', () => {
       })
       expect(screen.getByRole('button', { name: '2nd Floor' })).toHaveAttribute('aria-pressed', 'true')
 
-      // Dwelling >= 250ms switches to Floor 1 and illuminates the hovered pin
+      // A manual floor choice cancels the pending switch even if the selection is the same floor.
       fireEvent.mouseEnter(resultBtn)
+      fireEvent.click(screen.getByRole('button', { name: '2nd Floor' }))
+      act(() => vi.advanceTimersByTime(300))
+      expect(screen.getByRole('button', { name: '2nd Floor' })).toHaveAttribute('aria-pressed', 'true')
+
+      fireEvent.mouseEnter(resultBtn)
+      fireEvent.click(screen.getByRole('button', { name: 'ซ่อนแผงด้านซ้าย' }))
+      act(() => vi.advanceTimersByTime(300))
+      expect(screen.getByRole('button', { name: '2nd Floor' })).toHaveAttribute('aria-pressed', 'true')
+      fireEvent.click(screen.getByRole('button', { name: 'ขยายแผงด้านซ้าย' }))
+      expect(screen.queryByTestId('room-hovered-pin')).not.toBeInTheDocument()
+
+      // Dwelling >= 250ms switches to Floor 1 and illuminates the hovered pin
+      fireEvent.mouseEnter(screen.getAllByRole('button', { name: /ดูห้อง/ })
+        .find((button) => within(button).queryByText('LC3-121'))!)
       act(() => {
         vi.advanceTimersByTime(250)
       })
       expect(screen.getByRole('button', { name: '1st Floor' })).toHaveAttribute('aria-pressed', 'true')
       expect(screen.getByTestId('room-hovered-pin')).toHaveTextContent('121')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('ignores hover on a wide viewport whose primary pointer is coarse', () => {
+    mockViewport(true, false)
+    renderMap('/map?q=CS102')
+    fireEvent.click(screen.getByRole('button', { name: '2nd Floor' }))
+    const result = screen.getAllByRole('button', { name: /ดูห้อง/ })
+      .find((button) => within(button).queryByText('LC3-121'))!
+    vi.useFakeTimers()
+    try {
+      fireEvent.mouseEnter(result)
+      act(() => vi.advanceTimersByTime(300))
+      expect(screen.getByRole('button', { name: '2nd Floor' })).toHaveAttribute('aria-pressed', 'true')
+      expect(screen.queryByTestId('room-hovered-pin')).not.toBeInTheDocument()
     } finally {
       vi.useRealTimers()
     }

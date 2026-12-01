@@ -54,7 +54,7 @@ export default function MapContainer3D(props: MapContainerProps & { onUnavailabl
     rooms,
     currentFloor,
     selectedRoomId,
-    hoveredRoomId,
+    hoveredLocationId,
     isDetailOpen,
     mode,
     sidebarWidth,
@@ -113,8 +113,8 @@ export default function MapContainer3D(props: MapContainerProps & { onUnavailabl
     closedRoomIds,
   ])
   useEffect(() => {
-    scene?.setHoveredRoom?.(hoveredRoomId ?? null)
-  }, [scene, hoveredRoomId])
+    scene?.setHoveredLocation?.(hoveredLocationId ?? null)
+  }, [scene, hoveredLocationId])
 
   const hintOffset = sidebarWidth ?? (mode === 'admin' ? 460 : 400)
   return (

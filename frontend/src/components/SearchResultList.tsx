@@ -28,7 +28,7 @@ interface SearchResultListProps {
   error: Error | null
   onSelectRoom: (roomId: string, eventCode?: string, explicitTab?: 'class' | 'exam') => void
   onNavigateToRoom?: (roomId: string) => void
-  onHoverRoom?: (roomId: string | null) => void
+  onHoverLocation?: (locationId: string | null) => void
   /**
    * 'preview' (default): Modern Top 2 Preview + more badge for sidebar & landing
    * 'legacy': Raw text strings for backwards-compatibility with existing unit tests
@@ -71,10 +71,10 @@ export default function SearchResultList({
   error,
   onSelectRoom,
   onNavigateToRoom,
-  onHoverRoom,
+  onHoverLocation,
   variant = 'preview',
 }: SearchResultListProps) {
-  const clearHover = () => onHoverRoom?.(null)
+  const clearHover = () => onHoverLocation?.(null)
   const blurClearHover = (event: React.FocusEvent<HTMLUListElement>) => {
     if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
       clearHover()
@@ -94,8 +94,9 @@ export default function SearchResultList({
               <li
                 key={`${schedule.roomCode}-${schedule.eventCode}-${schedule.eventDate}-${schedule.startTime}`}
                 className="card space-y-2 p-3"
-                onMouseEnter={() => onHoverRoom?.(room ? room.id : null)}
-                onFocus={() => onHoverRoom?.(room ? room.id : null)}
+                onMouseEnter={() => onHoverLocation?.(room ? room.id : null)}
+                onMouseLeave={clearHover}
+                onFocus={() => onHoverLocation?.(room ? room.id : null)}
               >
                 <div
                   className={room ? 'cursor-pointer group' : ''}
@@ -201,8 +202,9 @@ export default function SearchResultList({
             <li
               key={`${schedule.roomCode}-${schedule.eventCode}-${schedule.eventDate ?? ''}-${schedule.dayOfWeek}-${schedule.startTime}`}
               className="card space-y-2 p-3"
-              onMouseEnter={() => onHoverRoom?.(room ? room.id : null)}
-              onFocus={() => onHoverRoom?.(room ? room.id : null)}
+              onMouseEnter={() => onHoverLocation?.(room ? room.id : null)}
+              onMouseLeave={clearHover}
+              onFocus={() => onHoverLocation?.(room ? room.id : null)}
             >
               <div>
                 <h3 className="text-button font-bold text-ink">{eventName}</h3>
@@ -305,8 +307,9 @@ export default function SearchResultList({
             <li key={room.id}>
               <button
                 type="button"
-                onMouseEnter={() => onHoverRoom?.(room.id)}
-                onFocus={() => onHoverRoom?.(room.id)}
+                onMouseEnter={() => onHoverLocation?.(room.id)}
+                onMouseLeave={clearHover}
+                onFocus={() => onHoverLocation?.(room.id)}
                 onClick={() => {
                   clearHover()
                   onSelectRoom(room.id)
@@ -377,13 +380,14 @@ export default function SearchResultList({
             <li key={room.id}>
               <button
                 type="button"
-                onMouseEnter={() => onHoverRoom?.(room.id)}
-                onFocus={() => onHoverRoom?.(room.id)}
+                onMouseEnter={() => onHoverLocation?.(room.id)}
+                onMouseLeave={clearHover}
+                onFocus={() => onHoverLocation?.(room.id)}
                 onClick={() => {
                   clearHover()
                   onSelectRoom(room.id)
                 }}
-                className="card card-hover group flex w-full cursor-pointer flex-col items-start gap-1 p-3 text-left hover:border-ink"
+                className="card card-hover group flex w-full cursor-pointer flex-col items-start gap-1 p-3 text-left hover:border-line"
               >
                 {/* Header Row: Room Code + Floor + View CTA */}
                 <div className="flex w-full items-center justify-between">

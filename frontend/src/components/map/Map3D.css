@@ -306,9 +306,7 @@
   padding: 5px 12px 5px 8px;
   font-weight: 700;
   transform: scale(1.12);
-  box-shadow:
-    0 6px 18px rgba(0, 0, 0, 0.34),
-    0 2px 4px rgba(0, 0, 0, 0.2);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.16);
 }
 .map3d-marker[data-hovered='true'] .map3d-icon {
   box-shadow: 0 0 0 1.5px #ffffff;
