@@ -11,12 +11,13 @@ export default function CategoryBadge({
   className = '',
 }: {
   category: string
+  /** Room name, used to distinguish the restroom glyph. */
   name?: string
   className?: string
 }) {
   return (
     <span className={`chip w-fit py-0.5 pl-1 pr-2.5 text-ink ${className}`}>
-      <CategoryPinIcon category={category} name={name} size="sm" />
+      <CategoryPinIcon category={category} roomName={name} size="sm" />
       <span>{getCategoryLabel(category)}</span>
     </span>
   )

@@ -127,6 +127,10 @@ describe('WeeklyTimetable', () => {
       expect(rail).not.toHaveTextContent('BAS350')
       expect(rail).not.toHaveTextContent('CS140')
       expect(rail.querySelector('[data-today="true"]')).toHaveTextContent('13')
+      const todayLabel = within(rail).getByTitle('วันนี้')
+      expect(todayLabel.parentElement).toHaveClass('flex', 'items-center')
+      expect(todayLabel.previousElementSibling).toHaveTextContent('พ')
+      expect(within(rail).getByText('CS101').parentElement?.parentElement).toHaveClass('rounded-none')
 
       await user.click(screen.getByRole('button', { name: 'สัปดาห์หน้า' }))
       expect(screen.getByText('18–24 พ.ค. 2569')).toBeInTheDocument()
@@ -251,8 +255,8 @@ describe('WeeklyTimetable', () => {
     })
   })
 
-  describe('card styling: solid colors and rounded corners', () => {
-    it('renders different classes with distinct solid colors and rounded corners in compact summary', () => {
+  describe('card styling: solid colors and square corners', () => {
+    it('renders different classes with distinct solid colors and square corners in compact summary', () => {
       const testSlots = [
         slot({ eventCode: 'ST447', dayOfWeek: 'MON', startTime: '11:00', endTime: '12:30' }),
         slot({ eventCode: 'ST657/ST688', dayOfWeek: 'MON', startTime: '13:30', endTime: '16:30' }),
@@ -264,8 +268,8 @@ describe('WeeklyTimetable', () => {
 
       // Square container + crisp compact blocks (Uber DesignMD)
       expect(screen.getByTestId('compact-week-summary-card')).toHaveClass('rounded-none')
-      expect(card1).toHaveClass('rounded-xs')
-      expect(card2).toHaveClass('rounded-xs')
+      expect(card1).toHaveClass('rounded-none')
+      expect(card2).toHaveClass('rounded-none')
 
       // Solid color without left-edge stripe
       expect(card1.className).not.toContain('border-l-4')

@@ -303,7 +303,7 @@ export default function NavigationPanel({
                         onClick={() => pickStart(recentRoom.id)}
                         className="flex min-h-10 sm:min-h-11 w-full items-center gap-3 px-3 py-2 text-left hover:bg-surface-2"
                       >
-                        <Clock size={18} weight="bold" className="shrink-0 text-ink" aria-hidden="true" />
+                        <CategoryPinIcon category={recentRoom.category} roomName={recentRoom.nameThai} size="md" />
                         <span className="min-w-0">
                           <span className="block text-button font-medium text-ink">{getPlaceLabel(recentRoom)}</span>
                           <span className="block truncate text-xs text-ink-3">ปลายทางล่าสุด ชั้น {recentRoom.floor}</span>
@@ -319,12 +319,7 @@ export default function NavigationPanel({
                         onClick={() => pickStart(entrance.id)}
                         className="flex min-h-10 sm:min-h-11 w-full items-center gap-3 px-3 py-2 text-left hover:bg-surface-2"
                       >
-                        <span
-                          aria-hidden="true"
-                          className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-ink text-white"
-                        >
-                          <DoorOpen size={13} weight="fill" />
-                        </span>
+                        <CategoryPinIcon icon={DoorOpen} size="md" />
                         <span className="min-w-0">
                           <span className="block text-button font-medium text-ink">{entrance.label}</span>
                           {entrance.description && (
@@ -342,7 +337,7 @@ export default function NavigationPanel({
                         onClick={() => pickStart(room.id)}
                         className="flex min-h-10 sm:min-h-11 w-full items-center gap-3 px-3 py-2 text-left hover:bg-surface-2"
                       >
-                        <CategoryPinIcon category={room.category} name={room.nameThai} size="md" />
+                        <CategoryPinIcon category={room.category} roomName={room.nameThai} size="md" />
                         <span className="min-w-0">
                           <span className="block text-button font-medium text-ink">{getPlaceLabel(room)}</span>
                           <span className="block truncate text-xs text-ink-3">

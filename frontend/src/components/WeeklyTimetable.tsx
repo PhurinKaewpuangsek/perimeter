@@ -331,12 +331,12 @@ function CompactWeekSummary({
 
   return (
     <div data-testid="compact-week-summary-card" className="rounded-none border border-line-soft bg-white p-3.5 sm:p-4">
-      <div className="flex items-center justify-between gap-2 border-b border-line-soft pb-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line-soft pb-2">
         <WeekNavigator weekStart={weekStart} thisWeekStart={thisWeekStart} onChange={onWeekChange} />
         <button
           type="button"
           onClick={onOpenModal}
-          className="flex shrink-0 items-center gap-1 text-xs font-bold text-accent hover:text-accent-hover cursor-pointer"
+          className="btn btn-ghost ml-auto shrink-0 text-accent hover:text-accent-hover"
         >
           <span>ดูตารางเต็ม</span>
           <ArrowSquareOut size={14} weight="bold" />
@@ -387,7 +387,7 @@ function CompactWeekSummary({
                   <span className="w-4 font-mono text-xs font-bold text-ink">{COMPACT_DAY_LABELS[day]}</span>
                   <span
                     className={`flex h-5 w-6 items-center justify-center rounded-full font-mono text-[11px] tabular-nums ${
-                      isToday ? 'bg-[#d93025] font-bold text-white' : 'text-ink-3'
+                      isToday ? 'bg-ink font-medium text-white' : 'text-ink-3'
                     }`}
                     title={isToday ? 'วันนี้' : undefined}
                   >
@@ -425,7 +425,7 @@ function CompactWeekSummary({
                           return (
                             <div
                               key={`${item.slot.eventCode}-${item.startMinute}`}
-                              className={`absolute inset-y-0.5 rounded-xs px-1 flex items-center justify-center font-mono text-[10px] font-bold text-white truncate select-none ${entryColors(
+                              className={`absolute inset-y-0.5 rounded-none px-1 flex items-center justify-center font-mono text-[10px] font-medium text-white truncate select-none ${entryColors(
                                 item.slot,
                                 colorMap,
                               )}`}
