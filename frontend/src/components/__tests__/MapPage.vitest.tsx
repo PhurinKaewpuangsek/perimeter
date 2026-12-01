@@ -428,6 +428,33 @@ describe('MapPage course search (issue #91)', () => {
         expect(document.querySelectorAll('[role="button"][aria-pressed="true"]')).toHaveLength(0)
       })
 
+      it('resets search, selection, route and floor to defaults when clicking the top-left logo (#224)', async () => {
+        const user = userEvent.setup()
+        renderMap('/map?room=LC3-F1-R105&q=CS102')
+
+        expect(screen.getByRole('textbox')).toHaveValue('CS102')
+        expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('105')
+
+        // Switch to 2nd Floor before clicking the logo so we verify floor resets back to 1
+        const floor2Btn = screen.getByRole('button', { name: '2nd Floor' })
+        await user.click(floor2Btn)
+        expect(floor2Btn).toHaveAttribute('aria-pressed', 'true')
+
+        // Start navigating to room 105
+        await user.click(screen.getByRole('button', { name: 'นำทางมาที่นี่' }))
+        expect(screen.getByRole('button', { name: /ปิดนำทาง|ล้างเส้นทาง/ })).toBeInTheDocument()
+
+        // Click the top-left Perimeter logo
+        const logo = screen.getByTestId('back-to-home')
+        expect(logo).toHaveAttribute('href', '/map')
+        await user.click(logo)
+
+        expect(screen.getByRole('textbox')).toHaveValue('')
+        expect(screen.queryByRole('heading', { level: 2 })).not.toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: 'ปิดนำทาง' })).not.toBeInTheDocument()
+        expect(screen.getByRole('button', { name: '1st Floor' })).toHaveAttribute('aria-pressed', 'true')
+      })
+
       it('search bar clear (X) button empties query and dismisses search results', async () => {
         const user = userEvent.setup()
         renderMap()

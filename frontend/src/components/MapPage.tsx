@@ -9,7 +9,7 @@
  * 3. Chronological Day-Grouped Schedule: Fixed 3-letter day codes (MON-SUN), Thai day badges with
  *    standard day colors, quick day filter pills, and cleaned non-redundant schedule cards.
  */
-import { useState, useMemo, useRef, useEffect } from 'react'
+import { useState, useMemo, useRef, useEffect, useCallback } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import {
   X,
@@ -450,6 +450,15 @@ export default function MapPage() {
   const routeState = useRoute(isNavigating ? routeFrom : null, routeTo)
 
   const inputRef = useRef<HTMLInputElement>(null)
+  const mapResetRef = useRef<() => void>(() => {})
+  const [mapResetCounter, setMapResetCounter] = useState(0)
+  const handleRegisterMapReset = useCallback((fn: () => void) => {
+    mapResetRef.current = fn
+  }, [])
+  useEffect(() => {
+    if (mapResetCounter === 0) return
+    mapResetRef.current?.()
+  }, [mapResetCounter])
   const sheetRef = useRef<HTMLDivElement>(null)
   const sheetContentRef = useRef<HTMLDivElement>(null)
   const touchStartRef = useRef<{
@@ -627,6 +636,26 @@ export default function MapPage() {
       setIsDropdownOpen(false)
     }
     if (!isDesktop) setIsFilterExpanded(false)
+  }
+
+  /** Clicking the top-left logo on /map resets search, selection, route, floor and camera (#224). */
+  function handleResetMap() {
+    setSelectedRoomId(null)
+    setTargetExamCode(null)
+    setFocusDate(null)
+    setActiveScheduleTab('class')
+    setQuery('')
+    setCategoryKey(DEFAULT_CATEGORY_KEY)
+    setIsDropdownOpen(false)
+    setIsFilterExpanded(false)
+    setRouteFrom(BUILDING_ENTRANCE_ID)
+    setRouteTo(null)
+    setLastDestinationId(null)
+    setIsNavCollapsed(false)
+    setCurrentFloor(1)
+    setIsSidebarCollapsed(false)
+    setIsDrawerOpen(false)
+    setMapResetCounter((count) => count + 1)
   }
 
   function handleDismissDetailMobile() {
@@ -972,6 +1001,7 @@ export default function MapPage() {
     <main className="relative h-[100dvh] w-screen overflow-hidden bg-surface-2 select-none">
       {/* Fixed 64px top bar + desktop bottom dock */}
       <TopBar
+        onLogoClick={handleResetMap}
         sidebarWidth={isDesktop ? 460 : undefined}
         isSidebarCollapsed={isSidebarCollapsed}
         onToggleSidebar={isDesktop ? () => setIsSidebarCollapsed((prev) => !prev) : undefined}
@@ -997,6 +1027,7 @@ export default function MapPage() {
           sidebarWidth={isSidebarCollapsed ? 0 : 460}
           onSelectRoom={handleMapRoomSelect}
           onClearSelection={handleMapBackgroundClick}
+          onRegisterReset={handleRegisterMapReset}
           viewMode={mapView}
           onViewModeChange={setMapView}
           hideBottomControls={isDesktop || (isNavigating && !isNavCollapsed)}

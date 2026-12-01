@@ -62,6 +62,29 @@ describe('TopBar (Shared Component)', () => {
     expect(homeLink).toHaveAttribute('href', '/map')
   })
 
+  it('on /map with query params, strips query string, closes My Schedule drawer, and invokes onLogoClick (#224)', async () => {
+    const user = userEvent.setup()
+    const onLogoClick = vi.fn()
+    const setIsDrawerOpen = vi.fn()
+
+    render(
+      <MemoryRouter initialEntries={['/map?room=LC3-F1-R105&q=CS102']}>
+        <PinsContext.Provider value={{ ...defaultContextValue, isDrawerOpen: true, setIsDrawerOpen }}>
+          <TopBar onLogoClick={onLogoClick} />
+        </PinsContext.Provider>
+      </MemoryRouter>,
+    )
+
+    const homeLink = screen.getByTestId('back-to-home')
+    expect(homeLink).toHaveAttribute('href', '/map')
+    expect(homeLink).toHaveAttribute('aria-label', 'รีเซ็ตหน้าแผนที่')
+
+    await user.click(homeLink)
+
+    expect(onLogoClick).toHaveBeenCalledTimes(1)
+    expect(setIsDrawerOpen).toHaveBeenCalledWith(false)
+  })
+
   it('on /staff, shows a labelled link back to the public map (#197)', () => {
     render(
       <MemoryRouter initialEntries={['/staff']}>

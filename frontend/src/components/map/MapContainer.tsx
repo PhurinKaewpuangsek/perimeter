@@ -30,10 +30,15 @@ export default function MapContainer(props: MapContainerProps) {
   const [compassHeading, setCompassHeading] = useState(-41.4)
   const view = props.viewMode ?? internalView
   const resetFnRef = useRef<() => void>(() => {})
+  const onRegisterResetProp = props.onRegisterReset
 
-  const handleRegisterReset = useCallback((fn: () => void) => {
-    resetFnRef.current = fn
-  }, [])
+  const handleRegisterReset = useCallback(
+    (fn: () => void) => {
+      resetFnRef.current = fn
+      onRegisterResetProp?.(fn)
+    },
+    [onRegisterResetProp],
+  )
 
   const handleReset = useCallback(() => {
     props.onClearSelection?.()
