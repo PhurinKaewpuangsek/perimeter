@@ -85,6 +85,12 @@ const EXPLORE_EXAMPLES = [
 // was unsure the search found courses when it only said "ค้นหาห้อง" (#193).
 const MOBILE_SEARCH_PLACEHOLDER = 'ค้นหาห้องหรือรหัสวิชา เช่น 116, ES357'
 
+function findRoomSchedule(schedules: ScheduleSlot[], roomCode: string | undefined) {
+  if (!roomCode) return []
+  const normalizedCode = roomCode.toLowerCase()
+  return schedules.filter((slot) => slot.roomCode?.toLowerCase() === normalizedCode)
+}
+
 /** Shown in the room panel when closures failed to load, so the room may be closed. */
 function ClosureStatusUnavailable({ onRetry }: { onRetry: () => void }) {
   return (
@@ -478,9 +484,8 @@ export default function MapPage() {
 
   // Every room's schedules are already loaded for search, so the room card can show its own at once.
   const knownRoomSchedules = useMemo(() => {
-    const code = selectedRoom?.code?.toLowerCase()
-    if (!code || schedulesLoading || schedulesError) return undefined
-    return schedules.filter((s) => s.roomCode?.toLowerCase() === code)
+    if (!selectedRoom?.code || schedulesLoading || schedulesError) return undefined
+    return findRoomSchedule(schedules, selectedRoom.code)
   }, [schedules, schedulesLoading, schedulesError, selectedRoom?.code])
   const {
     schedules: roomSchedules,
@@ -535,10 +540,7 @@ export default function MapPage() {
     if (!isDesktop) setIsFilterExpanded(false)
 
     const targetRoom = rooms.find((r) => r.id === roomId)
-    const roomCodeLower = targetRoom?.code?.toLowerCase()
-    const targetRoomSchedules = schedules.filter(
-      (s) => s.roomCode?.toLowerCase() === roomCodeLower
-    )
+    const targetRoomSchedules = findRoomSchedule(schedules, targetRoom?.code)
 
     const resolution = resolveScheduleTabOnRoomSelect({
       query,

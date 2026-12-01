@@ -13,8 +13,8 @@ export interface UseRoomSchedulesResult {
  * A room's schedules, always asked fresh from the API so a moved event shows up (#148).
  *
  * `knownSchedules` is what the caller already has for this room (undefined when it has nothing
- * yet). It stays on screen while the fresh copy loads or if that request fails, so opening a
- * room does not flash a loading message over data the page already has.
+ * yet). It is the fallback until the room's first successful response. That response,
+ * including an empty schedule, stays visible during a reload or if a refresh fails.
  */
 export function useRoomSchedules(
   roomCode: string | null | undefined,
@@ -22,12 +22,12 @@ export function useRoomSchedules(
 ): UseRoomSchedulesResult {
   const [result, setResult] = useState<{
     roomCode: string
-    schedules: ScheduleSlot[]
+    schedules: ScheduleSlot[] | undefined
     loading: boolean
     error: Error | null
   }>(() => ({
     roomCode: roomCode ?? '',
-    schedules: [],
+    schedules: undefined,
     loading: Boolean(roomCode),
     error: null,
   }))
@@ -57,10 +57,10 @@ export function useRoomSchedules(
           if (!isMounted || requestId !== latestRequestIdRef.current) return
           const fetchError = err instanceof Error ? err : new Error(String(err))
           setResult((current) => {
-            if (current.roomCode === roomCode && current.schedules.length > 0) {
+            if (current.roomCode === roomCode && current.schedules !== undefined) {
               return { ...current, loading: false }
             }
-            return { roomCode, schedules: [], loading: false, error: fetchError }
+            return { roomCode, schedules: undefined, loading: false, error: fetchError }
           })
         })
         .finally(() => {
@@ -104,12 +104,14 @@ export function useRoomSchedules(
   }, [roomCode])
 
   const isCurrentRoom = Boolean(roomCode) && result.roomCode === roomCode
-  const isFresh = isCurrentRoom && !result.loading && !result.error
-  if (roomCode && !isFresh && knownSchedules) {
-    return { schedules: knownSchedules, loading: false, error: null, reload }
+  const visibleSchedules = roomCode
+    ? (isCurrentRoom ? result.schedules : undefined) ?? knownSchedules
+    : undefined
+  if (visibleSchedules !== undefined) {
+    return { schedules: visibleSchedules, loading: false, error: null, reload }
   }
   return {
-    schedules: isCurrentRoom ? result.schedules : [],
+    schedules: [],
     loading: Boolean(roomCode) && (!isCurrentRoom || result.loading),
     error: isCurrentRoom ? result.error : null,
     reload,
