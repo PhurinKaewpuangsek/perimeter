@@ -476,12 +476,18 @@ export default function MapPage() {
     [rooms, selectedRoomId]
   )
 
+  // Every room's schedules are already loaded for search, so the room card can show its own at once.
+  const knownRoomSchedules = useMemo(() => {
+    const code = selectedRoom?.code?.toLowerCase()
+    if (!code || schedulesLoading || schedulesError) return undefined
+    return schedules.filter((s) => s.roomCode?.toLowerCase() === code)
+  }, [schedules, schedulesLoading, schedulesError, selectedRoom?.code])
   const {
     schedules: roomSchedules,
     loading: roomSchedulesLoading,
     error: roomSchedulesError,
     reload: reloadRoomSchedules,
-  } = useRoomSchedules(selectedRoom?.code)
+  } = useRoomSchedules(selectedRoom?.code, knownRoomSchedules)
 
   // Exams also get their own list tab
   const examSchedules = useMemo(

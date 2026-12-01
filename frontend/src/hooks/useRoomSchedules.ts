@@ -9,7 +9,17 @@ export interface UseRoomSchedulesResult {
   reload: (background?: boolean) => void
 }
 
-export function useRoomSchedules(roomCode: string | null | undefined): UseRoomSchedulesResult {
+/**
+ * A room's schedules, always asked fresh from the API so a moved event shows up (#148).
+ *
+ * `knownSchedules` is what the caller already has for this room (undefined when it has nothing
+ * yet). It stays on screen while the fresh copy loads or if that request fails, so opening a
+ * room does not flash a loading message over data the page already has.
+ */
+export function useRoomSchedules(
+  roomCode: string | null | undefined,
+  knownSchedules?: ScheduleSlot[],
+): UseRoomSchedulesResult {
   const [result, setResult] = useState<{
     roomCode: string
     schedules: ScheduleSlot[]
@@ -47,11 +57,10 @@ export function useRoomSchedules(roomCode: string | null | undefined): UseRoomSc
           if (!isMounted || requestId !== latestRequestIdRef.current) return
           const fetchError = err instanceof Error ? err : new Error(String(err))
           setResult((current) => {
-            if (current.roomCode !== roomCode) return current
-            if (current.schedules.length > 0) {
+            if (current.roomCode === roomCode && current.schedules.length > 0) {
               return { ...current, loading: false }
             }
-            return { ...current, loading: false, error: fetchError }
+            return { roomCode, schedules: [], loading: false, error: fetchError }
           })
         })
         .finally(() => {
@@ -95,6 +104,10 @@ export function useRoomSchedules(roomCode: string | null | undefined): UseRoomSc
   }, [roomCode])
 
   const isCurrentRoom = Boolean(roomCode) && result.roomCode === roomCode
+  const isFresh = isCurrentRoom && !result.loading && !result.error
+  if (roomCode && !isFresh && knownSchedules) {
+    return { schedules: knownSchedules, loading: false, error: null, reload }
+  }
   return {
     schedules: isCurrentRoom ? result.schedules : [],
     loading: Boolean(roomCode) && (!isCurrentRoom || result.loading),
