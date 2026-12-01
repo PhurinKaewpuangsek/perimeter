@@ -168,7 +168,7 @@ describe('WeeklyTimetable', () => {
         render(
           <WeeklyTimetable slots={SLOTS} layout="compact" roomCode="LC3-103" today="2026-05-13" renderActions={actions} />,
         )
-        await user.click(screen.getByTestId('compact-week-summary-btn'))
+        await user.click(screen.getByRole('button', { name: /ดูตารางเต็ม/ }))
 
         const agenda = within(screen.getByRole('dialog')).getByTestId('week-agenda')
         const wednesday = within(agenda).getByRole('region', { name: 'วันพุธ 13 พ.ค.' })
@@ -180,6 +180,75 @@ describe('WeeklyTimetable', () => {
         await user.click(within(friday).getByRole('button', { name: /ST326/ }))
         expect(friday).toHaveTextContent('ศ. 15 พ.ค. 2569 09:00–12:00')
         expect(within(friday).getByRole('button', { name: 'pin ST326' })).toBeInTheDocument()
+      } finally {
+        window.innerWidth = originalInnerWidth
+      }
+    })
+
+    it('shows a 7-day strip and full-width daily agenda on a phone so course codes stay readable (#221)', async () => {
+      const originalInnerWidth = window.innerWidth
+      window.innerWidth = 375
+      try {
+        const user = userEvent.setup()
+        render(
+          <WeeklyTimetable slots={SLOTS} layout="compact" roomCode="LC3-103" today="2026-05-13" renderActions={actions} />,
+        )
+
+        expect(screen.queryByTestId('compact-week-summary-btn')).not.toBeInTheDocument()
+        const strip = screen.getByTestId('mobile-day-strip')
+        expect(within(strip).getAllByRole('tab')).toHaveLength(7)
+
+        // Defaults to today (Wednesday 13 May) and shows full course code + time
+        const wedTab = within(strip).getByRole('tab', { name: /วันพุธ 13 พ\.ค\./ })
+        expect(wedTab).toHaveAttribute('aria-selected', 'true')
+        const agenda = screen.getByTestId('mobile-day-agenda')
+        expect(agenda).toHaveTextContent('13:00–14:30')
+        expect(agenda).toHaveTextContent('MA624')
+
+        // Tap Friday to see the exam with its explicit type badge and expand inline actions
+        await user.click(within(strip).getByRole('tab', { name: /วันศุกร์ 15 พ\.ค\./ }))
+        expect(agenda).toHaveTextContent('ST326')
+        expect(agenda).toHaveTextContent('สอบ')
+        await user.click(within(agenda).getByRole('button', { name: /ST326/ }))
+        expect(agenda).toHaveTextContent('ศ. 15 พ.ค. 2569 09:00–12:00')
+        expect(within(agenda).getByRole('button', { name: 'pin ST326' })).toBeInTheDocument()
+
+        // Tap Sunday (empty day)
+        await user.click(within(strip).getByRole('tab', { name: /วันอาทิตย์ 17 พ\.ค\./ }))
+        expect(agenda).toHaveTextContent('ห้องว่างทั้งวัน')
+
+        // Switch to next week (18–24 May) where Monday has BAS350 exam, then back to this week
+        await user.click(screen.getByRole('button', { name: 'สัปดาห์หน้า' }))
+        expect(screen.getByText('18–24 พ.ค. 2569')).toBeInTheDocument()
+        expect(screen.getByTestId('mobile-day-agenda')).toHaveTextContent('BAS350')
+
+        await user.click(screen.getByRole('button', { name: 'สัปดาห์นี้' }))
+        expect(screen.getByText('11–17 พ.ค. 2569')).toBeInTheDocument()
+        expect(within(screen.getByTestId('mobile-day-strip')).getByRole('tab', { name: /วันพุธ 13 พ\.ค\./ })).toHaveAttribute(
+          'aria-selected',
+          'true',
+        )
+      } finally {
+        window.innerWidth = originalInnerWidth
+      }
+    })
+
+    it('opens the mobile day strip on focusDate when jumping from a reminder', () => {
+      const originalInnerWidth = window.innerWidth
+      window.innerWidth = 375
+      try {
+        render(
+          <WeeklyTimetable
+            slots={SLOTS}
+            layout="compact"
+            roomCode="LC3-103"
+            today="2026-05-13"
+            focusDate="2026-05-15"
+          />,
+        )
+        const friTab = within(screen.getByTestId('mobile-day-strip')).getByRole('tab', { name: /วันศุกร์ 15 พ\.ค\./ })
+        expect(friTab).toHaveAttribute('aria-selected', 'true')
+        expect(screen.getByTestId('mobile-day-agenda')).toHaveTextContent('ST326')
       } finally {
         window.innerWidth = originalInnerWidth
       }

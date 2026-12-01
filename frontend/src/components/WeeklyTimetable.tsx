@@ -7,17 +7,29 @@ import {
   blockHeight,
   buildTimetableLayout,
   formatMinutes,
+  normalizeDay,
   type PlacedSlot,
   type TimetableDay,
+  type TimetableLayout,
 } from '../services/timetableLayout'
 import {
   formatExamDateTime,
   formatLocalDate,
+  formatThaiShortDate,
   getExamDateLabel,
   getSlotDisplayLabel,
   isActivitySchedule,
+  isExamSchedule,
 } from '../services/scheduleDisplay'
-import { getBlockLabel, getSlotsForWeek, getWeekDays, getWeekStart } from '../services/roomWeek'
+import {
+  USAGE_KIND_LABELS,
+  getBlockLabel,
+  getSlotsForWeek,
+  getUsageKind,
+  getWeekDays,
+  getWeekStart,
+  type WeekDay,
+} from '../services/roomWeek'
 import {
   THAI_DAY_COLORS,
   buildClassColorMap,
@@ -291,6 +303,221 @@ function EntryCard({ item, renderActions, colorMap }: { item: PlacedSlot; render
 /** Hours labelled on the mini timeline rail; ticks use the same positions. */
 const RAIL_HOURS = [8, 11, 14, 17, 20]
 
+/** True below the `sm` breakpoint (< 640px), matching TuRegTimetableModal. */
+function useIsMobileViewport(): boolean {
+  const [isMobile, setIsMobile] = useState(() => typeof window !== 'undefined' && window.innerWidth < 640)
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const checkMobile = () => setIsMobile(window.innerWidth < 640)
+    checkMobile()
+    window.addEventListener('resize', checkMobile)
+    return () => window.removeEventListener('resize', checkMobile)
+  }, [])
+  return isMobile
+}
+
+const sameText = (a: string, b: string) =>
+  a.replace(/[\s\-_.]+/g, '').toUpperCase() === b.replace(/[\s\-_.]+/g, '').toUpperCase()
+
+function extraSlotName(slot: ScheduleSlot): string | null {
+  const label = getSlotDisplayLabel(slot)
+  return slot.eventName && !sameText(slot.eventName, label) ? slot.eventName : null
+}
+
+function mobileSlotWhenText(slot: ScheduleSlot): string {
+  if (slot.eventDate) return formatExamDateTime(slot)
+  const time = `${slot.startTime}–${slot.endTime}`
+  const day = normalizeDay(slot.dayOfWeek)
+  if (!day) return `${slot.dayOfWeek} ${time}`
+  return isExamSchedule(slot) ? `${THAI_DAY_COLORS[day].full} ${time}` : `ทุก${THAI_DAY_COLORS[day].full} ${time}`
+}
+
+function pickInitialMobileDay(
+  weekDays: WeekDay[],
+  layout: TimetableLayout,
+  today: string,
+  focusDate?: string,
+): TimetableDay {
+  if (focusDate) {
+    const focused = weekDays.find((w) => w.date === focusDate)
+    if (focused) return focused.day
+  }
+  const todayEntry = weekDays.find((w) => w.date === today)
+  if (todayEntry) return todayEntry.day
+  const firstBusy = weekDays.find((w) => layout.days[w.day].length > 0)
+  return firstBusy?.day ?? weekDays[0]?.day ?? 'MON'
+}
+
+interface MobileDayStripProps {
+  slots: ScheduleSlot[]
+  layout: TimetableLayout
+  weekDays: WeekDay[]
+  today: string
+  focusDate?: string
+  colorMap?: Map<string, string>
+  renderActions?: (slot: ScheduleSlot) => ReactNode
+}
+
+/**
+ * Phone view inside the room card: a 7-day selector strip on top and the picked day's full-width
+ * agenda below so course codes like CS101 stay completely legible instead of truncating to "CS...".
+ */
+function MobileDayStrip({
+  slots,
+  layout,
+  weekDays,
+  today,
+  focusDate,
+  colorMap,
+  renderActions,
+}: MobileDayStripProps) {
+  const [selectedDay, setSelectedDay] = useState<TimetableDay>(() =>
+    pickInitialMobileDay(weekDays, layout, today, focusDate),
+  )
+  const [openKey, setOpenKey] = useState<string | null>(null)
+
+  const activeWeekDay = weekDays.find((w) => w.day === selectedDay) ?? weekDays[0]
+  const activeDay = activeWeekDay.day
+  const activeDate = activeWeekDay.date
+  const activeIsToday = activeDate === today
+  const activeDayMeta = THAI_DAY_COLORS[activeDay]
+  const activeItems = useMemo(
+    () => [...layout.days[activeDay]].sort((a, b) => a.startMinute - b.startMinute),
+    [layout, activeDay],
+  )
+
+  return (
+    <div className="mt-2.5">
+      <div
+        role="tablist"
+        aria-label="เลือกวันในสัปดาห์"
+        data-testid="mobile-day-strip"
+        className="grid grid-cols-7 gap-1"
+      >
+        {weekDays.map(({ day, date }) => {
+          const isSelected = day === activeDay
+          const isToday = date === today
+          const dayMeta = THAI_DAY_COLORS[day]
+          const count = layout.days[day].length
+          const dayLabel = `${dayMeta.full} ${formatThaiShortDate(date)} ${count > 0 ? `${count} รายการ` : 'ว่าง'}`
+
+          return (
+            <button
+              key={day}
+              type="button"
+              role="tab"
+              aria-selected={isSelected}
+              aria-label={dayLabel}
+              data-day={day}
+              data-today={isToday ? 'true' : undefined}
+              onClick={() => {
+                setSelectedDay(day)
+                setOpenKey(null)
+              }}
+              className={`flex min-h-14 flex-col items-center justify-center rounded-xl border py-1.5 transition-colors cursor-pointer ${
+                isSelected
+                  ? 'border-ink bg-ink text-white'
+                  : 'border-transparent bg-white text-ink hover:bg-surface-2'
+              }`}
+            >
+              <span className={`text-[11px] font-bold leading-none ${isSelected ? 'text-white/80' : 'text-ink-3'}`}>
+                {COMPACT_DAY_LABELS[day]}
+              </span>
+              <span
+                className={`mt-1 flex h-6 w-6 items-center justify-center rounded-full font-mono text-xs font-bold leading-none ${
+                  isToday ? 'bg-[#d93025] text-white' : isSelected ? 'text-white' : 'text-ink'
+                }`}
+              >
+                {Number(date.slice(8))}
+              </span>
+              <span
+                aria-hidden="true"
+                className="mt-1 h-1.5 w-1.5 rounded-full"
+                style={{ backgroundColor: count > 0 ? (isSelected ? '#ffffff' : dayMeta.hex) : 'transparent' }}
+              />
+            </button>
+          )
+        })}
+      </div>
+
+      <div className="mt-2.5 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <span
+            aria-hidden="true"
+            className="h-2 w-2 shrink-0 rounded-full"
+            style={{ backgroundColor: activeDayMeta.hex }}
+          />
+          <span className="truncate text-xs font-bold text-ink">
+            {activeDayMeta.full} {formatThaiShortDate(activeDate)}
+          </span>
+          {activeIsToday && (
+            <span className="shrink-0 rounded-full bg-[#d93025] px-1.5 py-0.5 text-[10px] font-semibold text-white">
+              วันนี้
+            </span>
+          )}
+        </div>
+        <span className="shrink-0 text-xs text-ink-3">
+          {activeItems.length > 0 ? `${activeItems.length} รายการ` : 'ว่าง'}
+        </span>
+      </div>
+
+      <div data-testid="mobile-day-agenda" className="mt-1.5">
+        {slots.length === 0 ? (
+          <p className="rounded-xl border border-dashed border-line-soft py-4 text-center text-xs text-ink-3">
+            ห้องว่างทั้งสัปดาห์
+          </p>
+        ) : activeItems.length === 0 ? (
+          <p className="rounded-xl border border-dashed border-line-soft py-4 text-center text-xs text-ink-3">
+            ห้องว่างทั้งวัน
+          </p>
+        ) : (
+          <ul className="divide-y divide-line-soft overflow-hidden rounded-xl border border-line-soft bg-white">
+            {activeItems.map((item) => {
+              const key = slotKey(item.slot)
+              const open = openKey === key
+              const kind = getUsageKind(item.slot)
+              const name = extraSlotName(item.slot)
+              const unannounced = !item.slot.eventDate ? getExamDateLabel(item.slot) : null
+              return (
+                <li key={key}>
+                  <button
+                    type="button"
+                    aria-expanded={open}
+                    onClick={() => setOpenKey(open ? null : key)}
+                    className="flex w-full items-center gap-2.5 px-2.5 py-2 text-left hover:bg-surface-2 cursor-pointer"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`h-8 w-1 shrink-0 rounded-full ${entryColors(item.slot, colorMap)}`}
+                    />
+                    <span className="w-[5.25rem] shrink-0 font-mono text-xs text-ink-2">
+                      {formatMinutes(item.startMinute)}–{formatMinutes(item.endMinute)}
+                    </span>
+                    <span className="min-w-0 flex-1 break-words text-button font-bold text-ink">
+                      {getSlotDisplayLabel(item.slot)}
+                    </span>
+                    {kind !== 'class' && (
+                      <span className="shrink-0 text-[11px] font-medium text-ink-3">{USAGE_KIND_LABELS[kind]}</span>
+                    )}
+                  </button>
+                  {open && (
+                    <div className="space-y-1.5 px-3 pb-2.5 pl-5">
+                      {name && <p className="text-xs text-ink">{name}</p>}
+                      <p className="font-mono text-xs text-ink-2">{mobileSlotWhenText(item.slot)}</p>
+                      {unannounced && <p className="text-xs font-bold text-ink">{unannounced}</p>}
+                      {renderActions && <div className="flex flex-wrap items-center gap-1.5">{renderActions(item.slot)}</div>}
+                    </div>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </div>
+    </div>
+  )
+}
+
 interface CompactWeekSummaryProps {
   /** The week's entries (getSlotsForWeek). */
   slots: ScheduleSlot[]
@@ -300,13 +527,17 @@ interface CompactWeekSummaryProps {
   thisWeekStart: string
   /** YYYY-MM-DD */
   today: string
+  focusDate?: string
+  isMobile: boolean
+  renderActions?: (slot: ScheduleSlot) => ReactNode
   onWeekChange: (weekStart: string) => void
   onOpenModal: () => void
 }
 
 /**
- * The room card's view of one week: everything that uses the room (classes, exams, activities)
- * on a small 07:00–21:00 rail per dated day, with week arrows. Tapping the rail opens the full table.
+ * The room card's view of one week: everything that uses the room (classes, exams, activities).
+ * Desktop shows a 07:00–21:00 rail per dated day; phones (< 640px) show a 7-day strip and daily list
+ * so course codes stay readable.
  */
 function CompactWeekSummary({
   slots,
@@ -314,6 +545,9 @@ function CompactWeekSummary({
   weekStart,
   thisWeekStart,
   today,
+  focusDate,
+  isMobile,
+  renderActions,
   onWeekChange,
   onOpenModal,
 }: CompactWeekSummaryProps) {
@@ -331,33 +565,46 @@ function CompactWeekSummary({
 
   return (
     <div className="rounded-2xl border border-line-soft bg-white p-3.5 sm:p-4 shadow-xs">
-      <div className="flex items-center justify-between gap-2 border-b border-line-soft pb-2">
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 border-b border-line-soft pb-2">
         <WeekNavigator weekStart={weekStart} thisWeekStart={thisWeekStart} onChange={onWeekChange} />
         <button
           type="button"
           onClick={onOpenModal}
-          className="flex shrink-0 items-center gap-1 text-xs font-semibold text-accent hover:text-accent-hover"
+          className="ml-auto flex shrink-0 items-center gap-1 py-1 text-xs font-semibold text-accent hover:text-accent-hover cursor-pointer"
         >
           <span>ดูตารางเต็ม</span>
           <ArrowSquareOut size={14} weight="bold" />
         </button>
       </div>
 
-      <div
-        role="button"
-        tabIndex={0}
-        data-testid="compact-week-summary-btn"
-        onClick={onOpenModal}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault()
-            onOpenModal()
-          }
-        }}
-        aria-label="เปิดตารางการใช้ห้องแบบเต็ม"
-        className="block w-full cursor-pointer rounded-xl text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-      >
-        {/* Mini Time Rail Tick Marks */}
+      {isMobile ? (
+        <MobileDayStrip
+          key={weekStart}
+          slots={slots}
+          layout={layout}
+          weekDays={weekDays}
+          today={today}
+          focusDate={focusDate}
+          colorMap={colorMap}
+          renderActions={renderActions}
+        />
+      ) : (
+        <>
+          <div
+            role="button"
+            tabIndex={0}
+            data-testid="compact-week-summary-btn"
+            onClick={onOpenModal}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault()
+                onOpenModal()
+              }
+            }}
+            aria-label="เปิดตารางการใช้ห้องแบบเต็ม"
+            className="block w-full cursor-pointer rounded-xl text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          >
+            {/* Mini Time Rail Tick Marks */}
         <div className="relative ml-12 mr-1 mt-2.5 h-3 text-[10px] font-mono text-ink-3 select-none" aria-hidden="true">
           {RAIL_HOURS.map((h) => (
             <span
@@ -462,9 +709,11 @@ function CompactWeekSummary({
             )
           })}
         </div>
-      </div>
+          </div>
 
-      {slots.length === 0 && <p className="mt-2 text-center text-[11px] text-ink-3">ห้องว่างทั้งสัปดาห์</p>}
+          {slots.length === 0 && <p className="mt-2 text-center text-[11px] text-ink-3">ห้องว่างทั้งสัปดาห์</p>}
+        </>
+      )}
     </div>
   )
 }
@@ -501,6 +750,7 @@ export default function WeeklyTimetable({
   today,
 }: WeeklyTimetableProps) {
   const { ref } = useContainerWidth<HTMLDivElement>()
+  const isMobile = useIsMobileViewport()
   const colorMap = useMemo(() => buildClassColorMap(slots), [slots])
   const [isWeekModalOpen, setIsWeekModalOpen] = useState(false)
   const todayDate = today ?? formatLocalDate(new Date())
@@ -568,6 +818,9 @@ export default function WeeklyTimetable({
         weekStart={weekStart}
         thisWeekStart={thisWeekStart}
         today={todayDate}
+        focusDate={focusDate}
+        isMobile={isMobile}
+        renderActions={renderActions}
         onWeekChange={setWeekStart}
         onOpenModal={() => setIsWeekModalOpen(true)}
       />
