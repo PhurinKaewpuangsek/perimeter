@@ -60,6 +60,7 @@ interface NavigationPanelProps {
   onFloorChange: (floor: number) => void
   onClose: () => void
   onSwapLocations?: () => void
+  onHoverLocation?: (locationId: string | null) => void
 }
 
 /** Pickup dot (Gradient Pink) and drop-off square (Gradient Orange-Yellow) matching Perimeter brand (#145). */
@@ -184,6 +185,7 @@ export default function NavigationPanel({
   onFloorChange,
   onClose,
   onSwapLocations,
+  onHoverLocation,
 }: NavigationPanelProps) {
   const inputRef = useRef<HTMLInputElement>(null)
   // null = not searching: the start field shows the picked start instead of a query.
@@ -214,6 +216,7 @@ export default function NavigationPanel({
   )
 
   function pickStart(id: string) {
+    onHoverLocation?.(null)
     onChangeFrom(id)
     setQuery(null)
     inputRef.current?.blur()
@@ -257,7 +260,10 @@ export default function NavigationPanel({
             <div
               className="min-w-0"
               onBlur={(event) => {
-                if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setQuery(null)
+                if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+                  onHoverLocation?.(null)
+                  setQuery(null)
+                }
               }}
             >
               <span className="mb-0.5 flex items-center gap-1 text-[11px] sm:text-xs text-ink-3">
@@ -269,13 +275,17 @@ export default function NavigationPanel({
               <SearchBar
                 inputRef={inputRef}
                 value={query ?? fromLabel}
-                onChange={setQuery}
+                onChange={(value) => {
+                  onHoverLocation?.(null)
+                  setQuery(value)
+                }}
                 onFocus={() => setQuery((current) => current ?? '')}
                 ariaLabel="จุดเริ่มต้น"
                 placeholder="ค้นหาห้องหรือจุดสำคัญ เช่น 105, บันได"
                 variant="surface"
                 onKeyDown={(event) => {
                   if (event.key === 'Escape') {
+                    onHoverLocation?.(null)
                     setQuery(null)
                     inputRef.current?.blur()
                   }
@@ -293,6 +303,12 @@ export default function NavigationPanel({
               {isPickingStart && (
                 <ul
                   aria-label="ตัวเลือกจุดเริ่มต้น"
+                  onMouseLeave={() => onHoverLocation?.(null)}
+                  onBlur={(event) => {
+                    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+                      onHoverLocation?.(null)
+                    }
+                  }}
                   className="no-scrollbar mt-1 max-h-56 overflow-y-auto border border-line-soft bg-white shadow-floating"
                 >
                   {recentRoom && (
@@ -300,6 +316,9 @@ export default function NavigationPanel({
                       <button
                         type="button"
                         onMouseDown={(event) => event.preventDefault()}
+                        onMouseEnter={() => onHoverLocation?.(recentRoom.id)}
+                        onMouseLeave={() => onHoverLocation?.(null)}
+                        onFocus={() => onHoverLocation?.(recentRoom.id)}
                         onClick={() => pickStart(recentRoom.id)}
                         className="flex min-h-10 sm:min-h-11 w-full items-center gap-3 px-3 py-2 text-left hover:bg-surface-2"
                       >
@@ -316,6 +335,9 @@ export default function NavigationPanel({
                       <button
                         type="button"
                         onMouseDown={(event) => event.preventDefault()}
+                        onMouseEnter={() => onHoverLocation?.(entrance.id)}
+                        onMouseLeave={() => onHoverLocation?.(null)}
+                        onFocus={() => onHoverLocation?.(entrance.id)}
                         onClick={() => pickStart(entrance.id)}
                         className="flex min-h-10 sm:min-h-11 w-full items-center gap-3 px-3 py-2 text-left hover:bg-surface-2"
                       >
@@ -334,6 +356,9 @@ export default function NavigationPanel({
                       <button
                         type="button"
                         onMouseDown={(event) => event.preventDefault()}
+                        onMouseEnter={() => onHoverLocation?.(room.id)}
+                        onMouseLeave={() => onHoverLocation?.(null)}
+                        onFocus={() => onHoverLocation?.(room.id)}
                         onClick={() => pickStart(room.id)}
                         className="flex min-h-10 sm:min-h-11 w-full items-center gap-3 px-3 py-2 text-left hover:bg-surface-2"
                       >

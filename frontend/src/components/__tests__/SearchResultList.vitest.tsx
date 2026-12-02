@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import SearchResultList from '../SearchResultList'
@@ -45,6 +45,7 @@ const activity: ScheduleSlot = {
 describe('SearchResultList exam dates', () => {
   it('shows a direct exam card with date, time, room and navigation action', async () => {
     const onNavigateToRoom = vi.fn()
+    const onHoverLocation = vi.fn()
     const user = userEvent.setup()
 
     render(
@@ -60,12 +61,18 @@ describe('SearchResultList exam dates', () => {
         error={null}
         onSelectRoom={vi.fn()}
         onNavigateToRoom={onNavigateToRoom}
+        onHoverLocation={onHoverLocation}
       />
     )
 
     expect(screen.getByText('สอบ: BAS350')).toBeInTheDocument()
     expect(screen.getByText('จ. 18 พ.ค. 2569 09:00–12:00')).toBeInTheDocument()
     expect(screen.getByText('อาคาร LC3 ห้อง LC3-103 ชั้น 1')).toBeInTheDocument()
+    const examTitle = screen.getByText('สอบ: BAS350')
+    await user.hover(examTitle)
+    expect(onHoverLocation).toHaveBeenLastCalledWith(room.id)
+    await user.unhover(examTitle)
+    expect(onHoverLocation).toHaveBeenLastCalledWith(null)
     await user.click(screen.getByRole('button', { name: 'นำทางไปห้องสอบ LC3-103' }))
     expect(onNavigateToRoom).toHaveBeenCalledWith(room.id)
   })
@@ -253,6 +260,47 @@ describe('SearchResultList exam dates', () => {
     const examBadge = screen.getByText('สอบ')
     await userEvent.setup().click(examBadge)
     expect(onSelectRoom).toHaveBeenCalledWith(room.id, 'EN101', 'exam')
+  })
+
+  it('calls onHoverLocation on hover/focus and clears on leave or click', async () => {
+    const onHoverLocation = vi.fn()
+    const onSelectRoom = vi.fn()
+    const user = userEvent.setup()
+
+    render(
+      <SearchResultList
+        rooms={[room]}
+        allRooms={[room]}
+        schedules={[]}
+        activityResults={[{ ...activity, roomCode: room.code }]}
+        schedulesLoading={false}
+        schedulesError={null}
+        loading={false}
+        error={null}
+        onSelectRoom={onSelectRoom}
+        onHoverLocation={onHoverLocation}
+      />,
+    )
+
+    const roomButton = screen.getByRole('button', { name: /LC3-103/ })
+    await user.hover(roomButton)
+    expect(onHoverLocation).toHaveBeenLastCalledWith(room.id)
+
+    fireEvent.mouseLeave(roomButton.closest('ul')!)
+    expect(onHoverLocation).toHaveBeenLastCalledWith(null)
+
+    fireEvent.focus(roomButton)
+    expect(onHoverLocation).toHaveBeenLastCalledWith(room.id)
+
+    await user.click(roomButton)
+    expect(onHoverLocation).toHaveBeenLastCalledWith(null)
+    expect(onSelectRoom).toHaveBeenCalledWith(room.id)
+
+    const activityItem = screen.getByText('Open House').closest('li')!
+    fireEvent.mouseEnter(activityItem)
+    expect(onHoverLocation).toHaveBeenLastCalledWith(room.id)
+    fireEvent.mouseLeave(activityItem.closest('ul')!)
+    expect(onHoverLocation).toHaveBeenLastCalledWith(null)
   })
 
   it.each(['preview', 'legacy'] as const)('renders the matching room category icon in the %s list', (variant) => {

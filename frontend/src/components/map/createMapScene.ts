@@ -27,6 +27,7 @@ import {
   splitRouteByFloor,
 } from "../../services/routeDisplay";
 import { BUILDING_ENTRANCES } from "../../services/routeService";
+import { findHoverLocation, HOVER_PAN_DELAY_MS } from "./hoverLocation";
 // Vite fingerprints the file name, so the model can be cached as immutable.
 import modelUrl from "../../assets/maps/lc3-campus.glb?url";
 
@@ -62,6 +63,7 @@ export function computeRouteRadius(zoom: number, isMobile: boolean): number {
 export interface MapScene {
   ready: Promise<void>;
   update: (state: MapState) => void;
+  setHoveredLocation?: (locationId: string | null) => void;
   reset: (smooth?: boolean) => void;
   frameRoute?: () => void;
   zoom: (factor: number) => void;
@@ -228,6 +230,25 @@ function buildMapScene(
   highlight.rotation.x = -Math.PI / 2;
   highlight.visible = false;
   scene.add(highlight);
+  const hoverHighlight = new THREE.Mesh(
+    new THREE.PlaneGeometry(1, 1),
+    new THREE.MeshBasicMaterial({
+      color: "#000000",
+      transparent: true,
+      opacity: 0.2,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    }),
+  );
+  hoverHighlight.rotation.x = -Math.PI / 2;
+  hoverHighlight.visible = false;
+  scene.add(hoverHighlight);
+  let hoveredLocationId: string | null = null;
+  let hoverPanTimer: ReturnType<typeof setTimeout> | undefined;
+  let hoverEphemeral: {
+    button: HTMLButtonElement;
+    point: THREE.Vector3;
+  } | null = null;
   // Route: rebuilt only when the route or floor changes. Geometries are per build and
   // disposed on every rebuild; the material lives as long as the scene.
   const routeGroup = new THREE.Group();
@@ -392,6 +413,15 @@ function buildMapScene(
     }
   }
 
+  function getSidebarInset(width: number): number {
+    return width >= 640 ? (state?.sidebarWidth ?? (state?.mode === "admin" ? 460 : 400)) : 0;
+  }
+
+  function projectToViewport(point: THREE.Vector3, width: number, height: number) {
+    const screen = point.clone().project(camera);
+    return { x: ((screen.x + 1) * width) / 2, y: ((1 - screen.y) * height) / 2, z: screen.z };
+  }
+
   function draw(now = performance.now()) {
     frame = 0;
     if (disposed || contextLost) return;
@@ -452,10 +482,7 @@ function buildMapScene(
     composer.render();
     const width = host.clientWidth,
       height = host.clientHeight;
-    const sidebarLeft =
-      width >= 640
-        ? (state?.sidebarWidth ?? (state?.mode === "admin" ? 460 : 400))
-        : 0;
+    const sidebarLeft = getSidebarInset(width);
     const occupied: {
       x: number;
       y: number;
@@ -467,12 +494,10 @@ function buildMapScene(
     // Project route floor-change buttons first so navigation actions take priority
     // over room markers and register in occupied bounds to prevent visual collisions.
     for (const label of routeLabels) {
-      const screen = label.point.clone().project(camera);
-      const x = ((screen.x + 1) * width) / 2,
-        y = ((1 - screen.y) * height) / 2;
+      const { x, y, z } = projectToViewport(label.point, width, height);
       const inView =
-        screen.z > -1 &&
-        screen.z < 1 &&
+        z > -1 &&
+        z < 1 &&
         x > sidebarLeft &&
         x < width &&
         y > 0 &&
@@ -499,12 +524,10 @@ function buildMapScene(
     }
 
     for (const marker of markers) {
-      const screen = marker.point.clone().project(camera);
-      const x = ((screen.x + 1) * width) / 2,
-        y = ((1 - screen.y) * height) / 2;
+      const { x, y, z } = projectToViewport(marker.point, width, height);
       const visible =
-        screen.z > -1 &&
-        screen.z < 1 &&
+        z > -1 &&
+        z < 1 &&
         x > sidebarLeft &&
         x < width &&
         y > 0 &&
@@ -514,6 +537,7 @@ function buildMapScene(
       const isAnchored =
         marker.button.dataset.origin === "true" ||
         marker.button.dataset.destination === "true";
+      const isHovered = marker.button.dataset.hovered === "true";
       const labelWidth = isAnchored
         ? Math.min(220, (marker.button.textContent?.length ?? 0) * 8.5 + 46)
         : Math.min(
@@ -544,22 +568,36 @@ function buildMapScene(
           Math.abs(p.y - y) < 16
         );
       });
-      if (!marker.selected && !isAnchored && occluded) {
+      if (!marker.selected && !isAnchored && !isHovered && occluded) {
         marker.button.hidden = true;
         continue;
       }
       marker.button.dataset.compact = String(
-        !marker.selected && !isAnchored && crowded,
+        !marker.selected && !isAnchored && !isHovered && crowded,
       );
-      const stemOffset = isAnchored ? 16 : 0;
-      if (!crowded || marker.selected || isAnchored)
+      const stemOffset = isAnchored || isHovered ? 16 : 0;
+      if (!crowded || marker.selected || isAnchored || isHovered)
         occupied.push({
           x,
           y,
           width: labelWidth,
-          height: marker.selected || isAnchored ? 50 : 24,
+          height: marker.selected || isAnchored || isHovered ? 50 : 24,
         });
       marker.button.style.transform = `translate(${x}px,${y}px) translate(-50%, calc(-100% - ${stemOffset}px))`;
+    }
+    if (hoverEphemeral) {
+      const { x, y, z } = projectToViewport(hoverEphemeral.point, width, height);
+      const visible =
+        z > -1 &&
+        z < 1 &&
+        x > sidebarLeft &&
+        x < width &&
+        y > 0 &&
+        y < height;
+      hoverEphemeral.button.hidden = !visible;
+      if (visible) {
+        hoverEphemeral.button.style.transform = `translate(${x}px,${y}px) translate(-50%, calc(-100% - 16px))`;
+      }
     }
     if (!disposed && !contextLost && (idleOrbiting || glide || routeDraw)) {
       frame = requestAnimationFrame(draw);
@@ -1103,6 +1141,8 @@ function buildMapScene(
   }
 
   function update(next: MapState) {
+    const floorChanged = state?.currentFloor !== next.currentFloor || !floorMesh;
+    if (floorChanged) clearTimeout(hoverPanTimer);
     state = next;
     if (next.demoInterrupted || next.selectedRoomId) {
       stopIdleDemo();
@@ -1234,7 +1274,7 @@ function buildMapScene(
     if (isNavigating && isOriginOnCurrentFloor && !originRoomRendered && startPoint) {
       const entrance = BUILDING_ENTRANCES.find(
         (e) =>
-          e.id === startPoint.locationId ||
+          e.id === startPoint.nodeId || e.id === startPoint.locationId ||
           (e.floor === startPoint.floor &&
             Math.hypot(e.coordinates.x - startPoint.x, e.coordinates.y - startPoint.y) < 15),
       );
@@ -1252,6 +1292,7 @@ function buildMapScene(
       originBtn.type = "button";
       originBtn.className = "map3d-marker";
       originBtn.dataset.origin = "true";
+      if (entrance) originBtn.dataset.roomId = entrance.id;
       originBtn.setAttribute("aria-label", label);
       const originPill = document.createElement("span");
       originPill.className = "map3d-marker-pill";
@@ -1314,15 +1355,158 @@ function buildMapScene(
       routeKey = nextRoute;
     }
     addRouteLabels(state);
+    if (hoveredLocationId) {
+      applyHoveredLocation(floorChanged);
+    } else {
+      clearHoverDecorations();
+    }
     resize();
     // After the room focus above, so a new route (or a floor of it) wins the camera.
     if (nextRoute && nextRoute !== routeFocusKey) frameRoute(state);
     routeFocusKey = nextRoute;
     maybeStartIdleDemo();
   }
+
+  function clearHoverDecorations() {
+    for (const marker of markers) {
+      delete marker.button.dataset.hovered;
+    }
+    for (const el of labels.querySelectorAll(".map3d-hover-stem, .map3d-hover-ring")) {
+      el.remove();
+    }
+    hoverEphemeral?.button.remove();
+    hoverEphemeral = null;
+    delete labels.dataset.hasHover;
+    hoverHighlight.visible = false;
+  }
+
+  function appendHoverRing(button: HTMLButtonElement) {
+    const ring = document.createElement("span");
+    ring.className = "map3d-hover-ring";
+    ring.setAttribute("aria-hidden", "true");
+    button.append(ring);
+  }
+
+  function applyHoveredLocation(allowPan: boolean) {
+    clearHoverDecorations();
+    if (!hoveredLocationId || !root || disposed || !state) {
+      invalidate();
+      return;
+    }
+
+    let targetPoint: THREE.Vector3 | undefined;
+    const existing = markers.find((m) => m.button.dataset.roomId === hoveredLocationId);
+
+    if (existing) {
+      existing.button.dataset.hovered = "true";
+      labels.dataset.hasHover = "true";
+      if (!existing.button.querySelector(".map3d-pin-stem")) {
+        const stem = createStem();
+        stem.classList.add("map3d-hover-stem");
+        existing.button.append(stem);
+      }
+      appendHoverRing(existing.button);
+      targetPoint = existing.point;
+    } else {
+      const location = findHoverLocation(hoveredLocationId, state.rooms);
+      if (!location || location.floor !== state.currentFloor) {
+        invalidate();
+        return;
+      }
+
+      const isRoom = "category" in location;
+      const point = svgToModel(location.floor, location.coordinates, isRoom ? 1.15 : ROUTE_HEIGHT);
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "map3d-marker";
+      button.dataset.roomId = location.id;
+      button.dataset.hovered = "true";
+      button.dataset.ephemeralHover = "true";
+      const pill = document.createElement("span");
+      pill.className = "map3d-marker-pill";
+
+      if (isRoom) {
+        const closed = state.closedRoomIds?.has(location.id) ?? false;
+        button.style.setProperty("--pin", closed ? CLOSED_PIN_COLOR : getCategoryPinColor(location.category));
+        const safeId = typeof CSS !== "undefined" && typeof CSS.escape === "function"
+          ? CSS.escape(location.id)
+          : location.id;
+        const icon = state.icons?.querySelector(`[data-room-id="${safeId}"] svg`);
+        if (icon) {
+          const disc = document.createElement("span");
+          disc.className = "map3d-icon";
+          disc.append(icon.cloneNode(true));
+          pill.append(disc);
+        }
+        pill.append(getMarkerText(location, closed));
+        button.addEventListener("click", (event) => {
+          event.stopPropagation();
+          state?.onSelectRoom(location.id);
+        });
+      } else {
+        button.style.pointerEvents = "none";
+        pill.append(createOriginGlyph(), location.label);
+      }
+
+      const stem = createStem();
+      stem.classList.add("map3d-hover-stem");
+      button.append(pill, stem);
+      appendHoverRing(button);
+      labels.append(button);
+      targetPoint = new THREE.Vector3(point.x, point.y, point.z);
+      hoverEphemeral = { button, point: targetPoint };
+      labels.dataset.hasHover = "true";
+    }
+
+    const area = ROOM_AREAS[hoveredLocationId];
+    if (area && area.floor === state.currentFloor && hoveredLocationId !== state.selectedRoomId) {
+      const a = svgToModel(area.floor, { x: area.x, y: area.y });
+      const b = svgToModel(area.floor, {
+        x: area.x + area.width,
+        y: area.y + area.height,
+      });
+      hoverHighlight.position.set((a.x + b.x) / 2, a.y + 0.01, (a.z + b.z) / 2);
+      hoverHighlight.scale.set(b.x - a.x, b.z - a.z, 1);
+      hoverHighlight.visible = true;
+    }
+
+    if (allowPan && targetPoint) {
+      const point = targetPoint;
+      hoverPanTimer = setTimeout(() => panToHoverIfOffscreen(point), HOVER_PAN_DELAY_MS);
+    }
+
+    invalidate();
+  }
+
+  function panToHoverIfOffscreen(point: THREE.Vector3) {
+    const width = host.clientWidth;
+    const height = host.clientHeight;
+    if (!state || disposed || width < 2 || height < 2) return;
+
+    const sidebarLeft = getSidebarInset(width);
+    const { x, y, z } = projectToViewport(point, width, height);
+    const inView = z > -1 && z < 1 && x >= sidebarLeft + 44 && x <= width - 44 && y >= 56 && y <= height - 64;
+    if (inView) return;
+
+    stopIdleDemo();
+    const nextTarget = new THREE.Vector3(point.x, controls.target.y, point.z);
+    // Shift the camera along its horizontal axis to centre the pin in the area to the right of the sidebar.
+    const cameraRight = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
+    const halfWorldWidth = (camera.right - camera.left) / (2 * camera.zoom);
+    nextTarget.addScaledVector(cameraRight, -halfWorldWidth * (sidebarLeft / width));
+    const nextPos = camera.position.clone().add(nextTarget.clone().sub(controls.target));
+    startCameraGlide(nextTarget, nextPos, camera.zoom);
+  }
+
   return {
     ready,
     update,
+    setHoveredLocation(locationId) {
+      if (hoveredLocationId === locationId) return;
+      clearTimeout(hoverPanTimer);
+      hoveredLocationId = locationId;
+      applyHoveredLocation(true);
+    },
     reset: (smooth = true) => reset(smooth),
     getNorthHeading,
     onHeadingChange(listener) {
@@ -1347,6 +1531,7 @@ function buildMapScene(
       invalidate();
     },
     dispose() {
+      clearTimeout(hoverPanTimer);
       disposed = true;
       abort.abort();
       cancelAnimationFrame(frame);
@@ -1373,6 +1558,8 @@ function buildMapScene(
       routeArrowMaterial.dispose();
       highlight.geometry.dispose();
       highlight.material.dispose();
+      hoverHighlight.geometry.dispose();
+      hoverHighlight.material.dispose();
       beautyPass.dispose();
       contactPass.dispose();
       outputPass.dispose();

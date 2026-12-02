@@ -6,6 +6,7 @@ import CompassIcon from './CompassIcon'
 import type { Room } from '../../types/room'
 import type { FoundRoute } from '../../types/route'
 import { isRouteTransitionStair } from '../../services/routeDisplay'
+import { findHoverLocation, HOVER_PAN_DELAY_MS } from './hoverLocation'
 
 import { FLOOR_CONFIGS, getFloorConfig } from './floorConfig'
 import FloorPlanSvg from './FloorPlanSvg'
@@ -18,6 +19,7 @@ export interface MapContainerProps {
   currentFloor: number
   onFloorChange: (floor: number) => void
   selectedRoomId: string | null
+  hoveredLocationId?: string | null
   onSelectRoom: (roomId: string) => void
   onClearSelection?: () => void
   /**
@@ -118,6 +120,7 @@ function MapContainer({
   currentFloor,
   onFloorChange,
   selectedRoomId,
+  hoveredLocationId = null,
   onSelectRoom,
   onClearSelection,
   initialScale = 1,
@@ -143,8 +146,8 @@ function MapContainer({
 
   // Hide the active transition stair POI pin during navigation so the floor change button replaces it
   const displayRooms = useMemo(
-    () => rooms.filter((room) => !isRouteTransitionStair(room, route, currentFloor)),
-    [rooms, route, currentFloor],
+    () => rooms.filter((room) => room.id === hoveredLocationId || !isRouteTransitionStair(room, route, currentFloor)),
+    [rooms, route, currentFloor, hoveredLocationId],
   )
 
   useEffect(() => {
@@ -184,6 +187,43 @@ function MapContainer({
 
     return () => clearTimeout(timer)
   }, [selectedRoomId, currentFloor, rooms, reduceMotion, route])
+
+  // Gently pan hovered pin into view only when outside safe viewport bounds, preserving zoom.
+  useEffect(() => {
+    if (!hoveredLocationId) return
+    const location = findHoverLocation(hoveredLocationId, rooms)
+    if (!location || location.floor !== currentFloor) return
+    const coords = location.coordinates
+
+    const timer = setTimeout(() => {
+      const transform = transformRef.current
+      const instance = transform?.instance
+      const state = instance?.state
+      const wrapper = instance?.wrapperComponent
+      if (!transform || !state || !wrapper) return
+
+      const { positionX, positionY, scale } = state
+      const wrapperWidth = wrapper.clientWidth || window.innerWidth
+      const wrapperHeight = wrapper.clientHeight || window.innerHeight
+      const left = wrapperWidth >= 640 ? sidebarWidth : 0
+      const screenX = (coords.x + PADDING_X) * scale + positionX
+      const screenY = (coords.y + PADDING_Y) * scale + positionY
+
+      const offScreen =
+        screenX < left + 44 ||
+        screenX > wrapperWidth - 44 ||
+        screenY < 48 ||
+        screenY > wrapperHeight - 64
+      if (!offScreen) return
+
+      const targetX = left + (wrapperWidth - left) / 2
+      const targetY = wrapperHeight / 2
+      const nextX = targetX - (coords.x + PADDING_X) * scale
+      const nextY = targetY - (coords.y + PADDING_Y) * scale
+      transform.setTransform(nextX, nextY, scale, motion(350), 'easeOutCubic')
+    }, HOVER_PAN_DELAY_MS)
+    return () => clearTimeout(timer)
+  }, [hoveredLocationId, currentFloor, rooms, sidebarWidth, motion])
 
   // centerOnInit re-centres the plan when its ResizeObserver first reports the content
   // size, which can land after a mount-time framing; count those passes to frame again.
@@ -406,6 +446,7 @@ function MapContainer({
               currentFloor={currentFloor}
               floorConfig={floorConfig}
               selectedRoomId={selectedRoomId}
+              hoveredLocationId={hoveredLocationId}
               onSelectRoom={onSelectRoom}
               closedRoomIds={closedRoomIds}
               destinationRoomId={route?.path[route.path.length - 1]?.locationId ?? null}

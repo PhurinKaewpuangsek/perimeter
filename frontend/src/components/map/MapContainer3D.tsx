@@ -54,6 +54,7 @@ export default function MapContainer3D(props: MapContainerProps & { onUnavailabl
     rooms,
     currentFloor,
     selectedRoomId,
+    hoveredLocationId,
     isDetailOpen,
     mode,
     sidebarWidth,
@@ -111,6 +112,10 @@ export default function MapContainer3D(props: MapContainerProps & { onUnavailabl
     route,
     closedRoomIds,
   ])
+  useEffect(() => {
+    scene?.setHoveredLocation?.(hoveredLocationId ?? null)
+  }, [scene, hoveredLocationId])
+
   const hintOffset = sidebarWidth ?? (mode === 'admin' ? 460 : 400)
   return (
     <div className="map3d" style={{ '--map3d-sidebar': `${hintOffset}px` } as CSSProperties}>

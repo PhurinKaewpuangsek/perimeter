@@ -29,6 +29,7 @@ interface SearchResultListProps {
   error: Error | null
   onSelectRoom: (roomId: string, eventCode?: string, explicitTab?: 'class' | 'exam') => void
   onNavigateToRoom?: (roomId: string) => void
+  onHoverLocation?: (locationId: string | null) => void
   /**
    * 'preview' (default): Modern Top 2 Preview + more badge for sidebar & landing
    * 'legacy': Raw text strings for backwards-compatibility with existing unit tests
@@ -71,12 +72,20 @@ export default function SearchResultList({
   error,
   onSelectRoom,
   onNavigateToRoom,
+  onHoverLocation,
   variant = 'preview',
 }: SearchResultListProps) {
+  const clearHover = () => onHoverLocation?.(null)
+  const blurClearHover = (event: React.FocusEvent<HTMLUListElement>) => {
+    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+      clearHover()
+    }
+  }
+
   const examResultsSection = examSearchActive ? (
     <section className="space-y-2" aria-label="ผลการค้นหาการสอบ">
       {examResults.length > 0 ? (
-        <ul className="space-y-2">
+        <ul className="space-y-2" onMouseLeave={clearHover} onBlur={blurClearHover}>
           {examResults.map((schedule) => {
             const room = allRooms.find(
               (candidate) => candidate.code.toLowerCase() === schedule.roomCode.toLowerCase()
@@ -86,11 +95,17 @@ export default function SearchResultList({
               <li
                 key={`${schedule.roomCode}-${schedule.eventCode}-${schedule.eventDate}-${schedule.startTime}`}
                 className="card space-y-2 p-3"
+                onMouseEnter={() => onHoverLocation?.(room ? room.id : null)}
+                onMouseLeave={clearHover}
+                onFocus={() => onHoverLocation?.(room ? room.id : null)}
               >
                 <div
                   className={room ? 'cursor-pointer group' : ''}
                   onClick={() => {
-                    if (room) onSelectRoom(room.id, schedule.eventCode, 'exam')
+                    if (room) {
+                      clearHover()
+                      onSelectRoom(room.id, schedule.eventCode, 'exam')
+                    }
                   }}
                   title={room ? 'คลิกเพื่อดูข้อมูลและตารางห้องสอบ' : undefined}
                 >
@@ -117,6 +132,7 @@ export default function SearchResultList({
                     disabled={!room}
                     onClick={() => {
                       if (!room) return
+                      clearHover()
                       if (onNavigateToRoom) onNavigateToRoom(room.id)
                       else onSelectRoom(room.id, schedule.eventCode)
                     }}
@@ -128,7 +144,10 @@ export default function SearchResultList({
                   {room && (
                     <button
                       type="button"
-                      onClick={() => onSelectRoom(room.id, schedule.eventCode, 'exam')}
+                      onClick={() => {
+                        clearHover()
+                        onSelectRoom(room.id, schedule.eventCode, 'exam')
+                      }}
                       className="btn btn-secondary btn-sm"
                       aria-label={`ดูตารางห้องสอบ ${schedule.eventCode}`}
                     >
@@ -169,7 +188,7 @@ export default function SearchResultList({
 
   const activityResultsSection = activityResults.length > 0 ? (
     <section className="space-y-2" aria-label="ผลการค้นหากิจกรรม">
-      <ul className="space-y-2">
+      <ul className="space-y-2" onMouseLeave={clearHover} onBlur={blurClearHover}>
         {activityResults.map((schedule) => {
           const room = allRooms.find(
             (candidate) => candidate.code.toLowerCase() === schedule.roomCode.toLowerCase()
@@ -184,6 +203,9 @@ export default function SearchResultList({
             <li
               key={`${schedule.roomCode}-${schedule.eventCode}-${schedule.eventDate ?? ''}-${schedule.dayOfWeek}-${schedule.startTime}`}
               className="card space-y-2 p-3"
+              onMouseEnter={() => onHoverLocation?.(room ? room.id : null)}
+              onMouseLeave={clearHover}
+              onFocus={() => onHoverLocation?.(room ? room.id : null)}
             >
               <div>
                 <h3 className="text-button font-bold text-ink">{eventName}</h3>
@@ -215,6 +237,7 @@ export default function SearchResultList({
                 disabled={!room || closed || closureStatusUnavailable}
                 onClick={() => {
                   if (!room || closed || closureStatusUnavailable) return
+                  clearHover()
                   if (onNavigateToRoom) onNavigateToRoom(room.id)
                   else onSelectRoom(room.id)
                 }}
@@ -276,12 +299,22 @@ export default function SearchResultList({
       <>
         {activityResultsSection}
         {examResultsSection}
-        <ul className="max-h-72 divide-y divide-line-soft overflow-y-auto">
+        <ul
+          className="max-h-72 divide-y divide-line-soft overflow-y-auto"
+          onMouseLeave={clearHover}
+          onBlur={blurClearHover}
+        >
           {rooms.map((room) => (
             <li key={room.id}>
               <button
                 type="button"
-                onClick={() => onSelectRoom(room.id)}
+                onMouseEnter={() => onHoverLocation?.(room.id)}
+                onMouseLeave={clearHover}
+                onFocus={() => onHoverLocation?.(room.id)}
+                onClick={() => {
+                  clearHover()
+                  onSelectRoom(room.id)
+                }}
                 className="flex w-full cursor-pointer flex-col items-start gap-0.5 px-4 py-3 text-left transition-colors hover:bg-surface-2"
               >
                 <span className="flex items-center gap-2 text-button font-bold text-ink">
@@ -325,7 +358,7 @@ export default function SearchResultList({
     <div className="space-y-2">
       {activityResultsSection}
       {examResultsSection}
-      <ul className="space-y-2">
+      <ul className="space-y-2" onMouseLeave={clearHover} onBlur={blurClearHover}>
         {rooms.map((room) => {
           // Find matching schedules for this room and sort chronologically
           const roomSchedules = schedules
@@ -349,7 +382,13 @@ export default function SearchResultList({
             <li key={room.id}>
               <button
                 type="button"
-                onClick={() => onSelectRoom(room.id)}
+                onMouseEnter={() => onHoverLocation?.(room.id)}
+                onMouseLeave={clearHover}
+                onFocus={() => onHoverLocation?.(room.id)}
+                onClick={() => {
+                  clearHover()
+                  onSelectRoom(room.id)
+                }}
                 className="card card-hover group flex w-full cursor-pointer flex-col items-start gap-1 p-3 text-left hover:border-line"
               >
                 {/* Header Row: Room Pin Icon + Room Code + Floor + View CTA */}
@@ -386,6 +425,7 @@ export default function SearchResultList({
                           key={idx}
                           onClick={(e) => {
                             e.stopPropagation()
+                            clearHover()
                             if (isExamSchedule(schedule)) {
                               onSelectRoom(room.id, schedule.eventCode, 'exam')
                             } else {

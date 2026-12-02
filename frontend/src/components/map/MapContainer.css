@@ -16,6 +16,25 @@
 }
 
 /* Hover lifts and the pin-drop on markers are CSS; pan/zoom timing is set in MapContainer2D. */
+@keyframes map2d-hover-pulse {
+  0%,
+  100% {
+    transform: scale(0.92);
+    opacity: 0.72;
+  }
+  50% {
+    transform: scale(1.42);
+    opacity: 0.22;
+  }
+}
+
+.map2d-hover-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: map2d-hover-pulse 1.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  pointer-events: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .map2d *,
   .map2d *::before,
