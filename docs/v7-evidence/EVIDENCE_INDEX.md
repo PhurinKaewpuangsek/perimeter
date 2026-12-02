@@ -10,7 +10,7 @@
 | E02 | IaC | AWS SAM template ของทั้งระบบ และการตั้งค่า Dev กับ Prod | [template.yaml](https://github.com/PhurinKaewpuangsek/perimeter/blob/main/template.yaml), [samconfig.toml](https://github.com/PhurinKaewpuangsek/perimeter/blob/main/samconfig.toml) |
 | E03 | Pipeline | GitHub Actions: ci.yml, cd-backend.yml, cd-frontend.yml | [.github/workflows](https://github.com/PhurinKaewpuangsek/perimeter/tree/main/.github/workflows) |
 | E04 | Deployment Run | สร้าง Stack ใหม่ทั้งชุดในบัญชี Production ใหม่ (15 ก.ย. 2569) | [runs/34976503600](https://github.com/PhurinKaewpuangsek/perimeter/actions/runs/34976503600) |
-| E05 | Deployment Run | Deploy ล่าสุดของ Backend พร้อม seed และ verify ผ่าน 3 ข้อ (26 ต.ค. 2569) | [runs/40360419780](https://github.com/PhurinKaewpuangsek/perimeter/actions/runs/40360419780) |
+| E05 | Deployment Run | Deploy ล่าสุดของ Backend พร้อม seed และ verify ผ่าน 8 ข้อ (26 ต.ค. 2569) | [runs/40360419780](https://github.com/PhurinKaewpuangsek/perimeter/actions/runs/40360419780) |
 | E06 | Deployment Log | Deploy ที่ล้มเหลวจาก AccessDenied และ Run ที่ผ่านหลังแก้ไข (26 ต.ค. 2569) | [runs/40306813101](https://github.com/PhurinKaewpuangsek/perimeter/actions/runs/40306813101), [runs/40324431479](https://github.com/PhurinKaewpuangsek/perimeter/actions/runs/40324431479), [issues/171](https://github.com/PhurinKaewpuangsek/perimeter/issues/171) |
 | E07 | Deployment Run | Deploy ล่าสุดของ Frontend (2 ธ.ค. 2569) | [runs/46929131284](https://github.com/PhurinKaewpuangsek/perimeter/actions/runs/46929131284) |
 | E08 | Test Result | CI บน main ผ่าน Node test 125 และ Vitest 593 (2 ธ.ค. 2569) | [runs/46929131852](https://github.com/PhurinKaewpuangsek/perimeter/actions/runs/46929131852) |
