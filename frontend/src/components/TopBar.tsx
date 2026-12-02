@@ -22,6 +22,8 @@ import type { AuthSession } from '../types/auth'
 
 export interface TopBarProps {
   className?: string
+  /** Optional handler invoked when the brand logo is clicked (e.g. resetting /map state). */
+  onLogoClick?: () => void
   sidebarWidth?: number
   isSidebarCollapsed?: boolean
   onToggleSidebar?: () => void
@@ -111,6 +113,7 @@ function WorkspaceLink({
  */
 export default function TopBar({
   className = '',
+  onLogoClick,
   sidebarWidth,
   isSidebarCollapsed = false,
   onToggleSidebar,
@@ -124,7 +127,7 @@ export default function TopBar({
   const [session, setSession] = useState<AuthSession | null>(() => getSession())
   const [isWorkspaceOpen, setIsWorkspaceOpen] = useState(false)
   const workspaceRef = useRef<HTMLDivElement>(null)
-  const { isDrawerOpen } = usePins()
+  const { isDrawerOpen, setIsDrawerOpen } = usePins()
   const location = useLocation()
   const pathname = location.pathname
   const role = getUserRole(session)
@@ -225,10 +228,18 @@ export default function TopBar({
           {/* Brand lockup + console title + sidebar toggle */}
           <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             <Link
-              to={pathname === '/map' ? `/map${location.search}` : '/map'}
+              to="/map"
               data-testid="back-to-home"
-              aria-label="กลับหน้าแผนที่"
-              title="กลับหน้าแผนที่"
+              aria-label={pathname === '/map' ? 'รีเซ็ตหน้าแผนที่' : 'กลับหน้าแผนที่'}
+              title={pathname === '/map' ? 'รีเซ็ตหน้าแผนที่' : 'กลับหน้าแผนที่'}
+              onClick={(event) => {
+                if (
+                  event.defaultPrevented || event.button !== 0 ||
+                  event.metaKey || event.altKey || event.ctrlKey || event.shiftKey
+                ) return
+                setIsDrawerOpen(false)
+                onLogoClick?.()
+              }}
               className="flex shrink-0 items-center"
             >
               <img
