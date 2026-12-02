@@ -17,6 +17,19 @@
 
 Stage `Prod` (`aws apigateway get-stage`): `throttlingRateLimit` 100, `throttlingBurstLimit` 200 ใช้กับทุก method (`*/*`), `cachingEnabled` false
 
+### ผลเรียก API จริงโดยไม่แนบ token
+
+เรียกเมื่อ 2026-12-02T19:58:40Z (3 ธ.ค. 2569 เวลา 02:58 น. เวลาไทย) ด้วย `curl` แบบ GET อย่างเดียว ไม่ส่ง header `Authorization` ปิด id ของ API เป็น `<api-id>`
+
+| คำขอ | HTTP | Body ที่ได้ |
+|---|---|---|
+| GET `<api-id>/Prod/api/pins` | 401 | `{"message":"Unauthorized"}` |
+| GET `<api-id>/Prod/api/admin/users` | 401 | `{"message":"Unauthorized"}` |
+| GET `<api-id>/Prod/api/route` (ไม่ส่ง from และ to) | 400 | `{"error":"Missing required query parameters","message":"Both \"from\" and \"to\" query parameters are required"}` |
+| GET `<api-id>/Prod/api/route?from=ZZZ999&to=ZZZ998` (รหัสที่ไม่มี) | 200 | `{"found":false,"reason":"UNKNOWN_LOCATION"}` |
+
+สรุป: route ที่ต้องมี JWT ถูก CognitoAuthorizer ปฏิเสธก่อนถึง Lambda ส่วน route สาธารณะตรวจพารามิเตอร์และตอบรหัสที่ไม่มีโดยไม่ล้ม ผลนี้ยังไม่ครอบคลุม 403 ของบัญชีที่ล็อกอินแล้ว (#233)
+
 ## Lambda
 
 คำสั่ง: `aws lambda list-functions`
@@ -63,7 +76,7 @@ Stage `Prod` (`aws apigateway get-stage`): `throttlingRateLimit` 100, `throttlin
 
 ถ้านับตามเวลาไทย (UTC+7) ได้ Count 3,814, 4XX 0, 5XX 2
 
-ข้อสังเกต: 4XXError เป็น 0 ทั้งเดือน แปลว่าเดือนนี้ไม่มีคำขอที่ถูกปฏิเสธเลย จึงยังไม่มีหลักฐาน 401/403 จาก Production ในช่วงนี้ ต้องทดสอบแยกตาม #233
+ข้อสังเกต: 4XXError เป็น 0 ทั้งเดือน แปลว่าเดือนนี้ไม่มีคำขอที่ถูกปฏิเสธเลย จึงไม่มี 401/403 จาก Production ในช่วงนี้ ผล 401 ที่เรียกแยกเมื่อ 3 ธ.ค. อยู่ในหัวข้อ "ผลเรียก API จริงโดยไม่แนบ token" ส่วน 403 ของบัญชีที่ล็อกอินต้องทดสอบตาม #233
 
 ## ค่าใช้จ่ายจริงเดือนพฤศจิกายน 2569 จาก Cost Explorer
 
