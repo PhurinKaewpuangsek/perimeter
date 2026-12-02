@@ -215,10 +215,19 @@ describe('WeeklyTimetable', () => {
         expect(agenda).toHaveTextContent('สอบ')
         expect(agenda).toHaveTextContent('09:00–12:00')
         expect(within(agenda).queryByRole('button', { name: 'pin ST326' })).not.toBeInTheDocument()
+        const exam = within(agenda).getByRole('button', { name: /ST326/ })
+        expect(exam).toHaveAttribute('aria-expanded', 'false')
+        await user.click(exam)
+        expect(exam).toHaveAttribute('aria-expanded', 'true')
+        expect(agenda).toHaveTextContent('ศ. 15 พ.ค. 2569 09:00–12:00')
+        expect(within(agenda).getByRole('button', { name: 'pin ST326' })).toBeInTheDocument()
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 
         // Tap Sunday (empty day)
         await user.click(within(strip).getByRole('tab', { name: /วันอาทิตย์ 17 พ\.ค\./ }))
         expect(screen.getByTestId('mobile-day-agenda')).toHaveTextContent('ห้องว่างทั้งวัน')
+        await user.click(within(strip).getByRole('tab', { name: /วันศุกร์ 15 พ\.ค\./ }))
+        expect(screen.getByRole('button', { name: /ST326/ })).toHaveAttribute('aria-expanded', 'false')
 
         // Switch to next week (18–24 May) where Monday has BAS350 exam, then back to this week
         await user.click(screen.getByRole('button', { name: 'สัปดาห์หน้า' }))

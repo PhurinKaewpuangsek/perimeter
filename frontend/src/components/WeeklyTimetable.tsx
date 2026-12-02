@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent, ReactNode } from 'react'
-import { ArrowSquareOut, Table } from '@phosphor-icons/react'
+import { ArrowSquareOut, CaretDown, Table } from '@phosphor-icons/react'
 import type { ScheduleSlot } from '../types/schedule'
 import {
   TIMETABLE_DAYS,
@@ -17,6 +17,7 @@ import {
   formatThaiShortDate,
   getExamDateLabel,
   getSlotDisplayLabel,
+  getSlotSecondaryName,
   isActivitySchedule,
 } from '../services/scheduleDisplay'
 import {
@@ -43,7 +44,7 @@ export interface WeeklyTimetableProps {
   slots: ScheduleSlot[]
   /**
    * Buttons for one entry, e.g. pin and add-to-calendar (supplied by the caller).
-   * Rendered in the full modal details card.
+   * Rendered when an entry's details are open.
    */
   renderActions?: (slot: ScheduleSlot) => ReactNode
   /**
@@ -318,7 +319,7 @@ function pickInitialMobileDay(
   return firstBusy?.day ?? weekDays[0]?.day ?? 'MON'
 }
 
-interface MobileDayStripProps {
+interface MobileDayStripProps extends Pick<WeeklyTimetableProps, 'renderActions'> {
   isWeekEmpty: boolean
   layout: TimetableLayout
   weekDays: WeekDay[]
@@ -338,11 +339,14 @@ function MobileDayStrip({
   today,
   focusDate,
   colorMap,
+  renderActions,
 }: MobileDayStripProps) {
   const id = useId()
+  const activeTabRef = useRef<HTMLButtonElement>(null)
   const [selectedDay, setSelectedDay] = useState<TimetableDay>(() =>
     pickInitialMobileDay(weekDays, layout, today, focusDate),
   )
+  const [openKey, setOpenKey] = useState<string | null>(null)
   const activeWeekDay = weekDays.find((w) => w.day === selectedDay) ?? weekDays[0]
   const activeDay = activeWeekDay.day
   const activeDate = activeWeekDay.date
@@ -352,6 +356,25 @@ function MobileDayStrip({
     () => [...layout.days[activeDay]].sort((a, b) => a.startMinute - b.startMinute),
     [layout, activeDay],
   )
+
+  useEffect(() => {
+    const tab = activeTabRef.current
+    const strip = tab?.parentElement
+    if (!tab || !strip) return
+    const left = tab.offsetLeft
+    const right = left + tab.offsetWidth
+    if (left < strip.scrollLeft) {
+      strip.scrollLeft = left
+    } else if (right > strip.scrollLeft + strip.clientWidth) {
+      strip.scrollLeft = right - strip.clientWidth
+    }
+  }, [activeDay])
+
+  function selectDay(day: TimetableDay) {
+    if (day === selectedDay) return
+    setSelectedDay(day)
+    setOpenKey(null)
+  }
 
   function handleDayKeyDown(event: KeyboardEvent<HTMLButtonElement>, index: number) {
     const last = weekDays.length - 1
@@ -373,17 +396,17 @@ function MobileDayStrip({
         return
     }
     event.preventDefault()
-    setSelectedDay(weekDays[next].day)
+    selectDay(weekDays[next].day)
     event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus()
   }
 
   return (
-    <div className="@container mt-3">
+    <div className="mt-3">
       <div
         role="tablist"
         aria-label="เลือกวันในสัปดาห์"
         data-testid="mobile-day-strip"
-        className="grid grid-cols-4 gap-2 @min-[356px]:grid-cols-7"
+        className="relative grid auto-cols-[minmax(2.75rem,1fr)] grid-flow-col gap-2 overflow-x-auto"
       >
         {weekDays.map(({ day, date }, index) => {
           const isSelected = day === activeDay
@@ -395,6 +418,7 @@ function MobileDayStrip({
           return (
             <button
               key={day}
+              ref={isSelected ? activeTabRef : undefined}
               id={`${id}-tab-${day}`}
               type="button"
               role="tab"
@@ -405,9 +429,9 @@ function MobileDayStrip({
               tabIndex={isSelected ? 0 : -1}
               data-day={day}
               data-today={isToday ? 'true' : undefined}
-              onClick={() => setSelectedDay(day)}
+              onClick={() => selectDay(day)}
               onKeyDown={(event) => handleDayKeyDown(event, index)}
-              className={`flex min-h-14 min-w-11 cursor-pointer flex-col items-center justify-center rounded-full border py-1 transition-colors ${
+              className={`flex min-h-14 cursor-pointer flex-col items-center justify-center rounded-full border py-1 transition-colors focus-visible:-outline-offset-2 ${
                 isSelected
                   ? 'border-ink bg-ink text-white'
                   : 'border-transparent bg-white text-ink hover:bg-surface-2'
@@ -474,21 +498,49 @@ function MobileDayStrip({
                 ) : (
                   <ul className="divide-y divide-line-soft border border-line-soft bg-white">
                     {activeItems.map((item) => {
-                      const kind = getUsageKind(item.slot)
+                      const slot = item.slot
+                      const key = slotKey(slot)
+                      const isOpen = key === openKey
+                      const kind = getUsageKind(slot)
+                      const timeRange = `${formatMinutes(item.startMinute)}–${formatMinutes(item.endMinute)}`
+                      const name = isOpen ? getSlotSecondaryName(slot) : null
                       return (
-                        <li key={slotKey(item.slot)} className="flex items-center gap-2 px-3 py-2">
-                          <span
-                            aria-hidden="true"
-                            className={`h-8 w-1 shrink-0 rounded-full ${entryColors(item.slot, colorMap)}`}
-                          />
-                          <span className="w-[5.25rem] shrink-0 font-mono text-xs text-ink-2">
-                            {formatMinutes(item.startMinute)}–{formatMinutes(item.endMinute)}
-                          </span>
-                          <span className="min-w-0 flex-1 break-words text-button font-medium text-ink">
-                            {getSlotDisplayLabel(item.slot)}
-                          </span>
-                          {kind !== 'class' && (
-                            <span className="shrink-0 text-xs font-medium text-ink-3">{USAGE_KIND_LABELS[kind]}</span>
+                        <li key={key}>
+                          <button
+                            type="button"
+                            aria-expanded={isOpen}
+                            onClick={() => setOpenKey(isOpen ? null : key)}
+                            className="flex min-h-11 w-full cursor-pointer items-center gap-2 px-3 py-2 text-left hover:bg-surface-2"
+                          >
+                            <span
+                              aria-hidden="true"
+                              className={`h-8 w-1 shrink-0 rounded-full ${entryColors(slot, colorMap)}`}
+                            />
+                            <span className="w-[5.25rem] shrink-0 font-mono text-xs text-ink-2">{timeRange}</span>
+                            <span className="min-w-0 flex-1 break-words text-button font-medium text-ink">
+                              {getSlotDisplayLabel(slot)}
+                            </span>
+                            {kind !== 'class' && (
+                              <span className="shrink-0 text-xs font-medium text-ink-3">{USAGE_KIND_LABELS[kind]}</span>
+                            )}
+                            <CaretDown
+                              aria-hidden="true"
+                              size={14}
+                              className={`shrink-0 text-ink-3 ${isOpen ? 'rotate-180' : ''}`}
+                            />
+                          </button>
+                          {isOpen && (
+                            <div className="space-y-2 pb-3 pl-6 pr-3">
+                              {name && <p className="text-button text-ink">{name}</p>}
+                              <p className="font-mono text-xs text-ink-2">
+                                {slot.eventDate ? formatExamDateTime(slot) : `ทุก${activeDayMeta.full} ${timeRange}`}
+                              </p>
+                              {renderActions && (
+                                <div className="flex flex-wrap items-center gap-2 [&_a]:min-h-11 [&_a]:min-w-11 [&_button]:min-h-11 [&_button]:min-w-11">
+                                  {renderActions(slot)}
+                                </div>
+                              )}
+                            </div>
                           )}
                         </li>
                       )
@@ -504,7 +556,7 @@ function MobileDayStrip({
   )
 }
 
-interface CompactWeekSummaryProps {
+interface CompactWeekSummaryProps extends Pick<WeeklyTimetableProps, 'renderActions'> {
   /** The week's entries (getSlotsForWeek). */
   slots: ScheduleSlot[]
   colorMap?: Map<string, string>
@@ -534,6 +586,7 @@ function CompactWeekSummary({
   focusDate,
   roomCode,
   isMobile,
+  renderActions,
   onWeekChange,
   onOpenModal,
 }: CompactWeekSummaryProps) {
@@ -572,6 +625,7 @@ function CompactWeekSummary({
           today={today}
           focusDate={focusDate}
           colorMap={colorMap}
+          renderActions={renderActions}
         />
       ) : (
         <>
@@ -806,6 +860,7 @@ export default function WeeklyTimetable({
         focusDate={focusDate}
         roomCode={roomCode ?? slots[0]?.roomCode}
         isMobile={isMobile}
+        renderActions={renderActions}
         onWeekChange={setWeekStart}
         onOpenModal={() => setIsWeekModalOpen(true)}
       />

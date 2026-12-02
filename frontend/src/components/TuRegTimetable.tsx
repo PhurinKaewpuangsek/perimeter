@@ -17,6 +17,7 @@ import {
   formatThaiShortDate,
   getExamDateLabel,
   getSlotDisplayLabel,
+  getSlotSecondaryName,
   isExamSchedule,
 } from '../services/scheduleDisplay'
 import {
@@ -72,19 +73,10 @@ const COMPACT_DAY_LABELS: Record<TimetableDay, string> = {
   SUN: 'อา',
 }
 
-const sameText = (a: string, b: string) =>
-  a.replace(/[\s\-_.]+/g, '').toUpperCase() === b.replace(/[\s\-_.]+/g, '').toUpperCase()
-
-/** The event name when it says more than the label already does. */
-function extraName(slot: ScheduleSlot): string | null {
-  const label = getSlotDisplayLabel(slot)
-  return slot.eventName && !sameText(slot.eventName, label) ? slot.eventName : null
-}
-
 /** Second line of a block: "สอบ" / "กิจกรรม", or the course name when it adds something. */
 function blockSubtitle(slot: ScheduleSlot): string {
   const kind = getUsageKind(slot)
-  return kind === 'class' ? (extraName(slot) ?? '') : USAGE_KIND_LABELS[kind]
+  return kind === 'class' ? (getSlotSecondaryName(slot) ?? '') : USAGE_KIND_LABELS[kind]
 }
 
 /** When an entry happens: its date when it has one, otherwise "ทุกวันจันทร์" for a weekly class. */
@@ -315,7 +307,7 @@ interface SelectedSlotCardProps {
 
 function SelectedSlotCard({ cardRef, slot, colorMap, renderActions, onClose }: SelectedSlotCardProps) {
   const kind = getUsageKind(slot)
-  const name = extraName(slot)
+  const name = getSlotSecondaryName(slot)
   const unannounced = !slot.eventDate ? getExamDateLabel(slot) : null
   return (
     <div
@@ -536,7 +528,7 @@ function WeekAgenda({ slots, weekDays, today, colorMap, renderActions }: WeekAge
                   const key = slotKey(item.slot)
                   const open = openKey === key
                   const kind = getUsageKind(item.slot)
-                  const name = extraName(item.slot)
+                  const name = getSlotSecondaryName(item.slot)
                   return (
                     <li key={key}>
                       <button
