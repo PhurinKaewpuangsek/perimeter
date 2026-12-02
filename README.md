@@ -2,7 +2,7 @@
 
 <img src="frontend/src/assets/perimeter_logo_negative.png" width="450" alt="Perimeter Logo" />
 
-# Perimeter (V4)
+# Perimeter (V7)
 
 **ระบบแผนที่นำทางภายในอาคารอัจฉริยะ ค้นหาตารางเรียน-สอบ และจัดการทางปิดชั่วคราว คณะวิทยาศาสตร์และเทคโนโลยี (CS333 / CS361)**
 
@@ -10,7 +10,7 @@
 
 ยินดีต้อนรับสู่พื้นที่พัฒนาของ **Perimeter** ระบบแผนที่นำทางภายในอาคารอัจฉริยะสำหรับคณะวิทยาศาสตร์และเทคโนโลยี มหาวิทยาลัยธรรมศาสตร์ ศูนย์รังสิต อาคารบรรยายรวม 3 (LC-3 หรือ บร.3)
 
-เอกสารฉบับนี้สรุปภาพรวมสถาปัตยกรรม V4, ระบบสิทธิ์ผู้ใช้งาน (RBAC), แผนผังเส้นทาง, ความสามารถใหม่ในเวอร์ชัน V4 (ระบบนำทางหาเส้นทางเดินสั้นที่สุด, การค้นหาห้องสอบ, การจัดการทางปิดชั่วคราว และการรองรับ Scale) รวมถึงขั้นตอนการติดตั้งและรัน Sandbox ส่วนตัวบน AWS
+เอกสารฉบับนี้สรุปภาพรวมสถาปัตยกรรมที่ Deploy บน Production (V4–V7), ระบบสิทธิ์ผู้ใช้งาน (RBAC), แผนผังเส้นทาง, ความสามารถหลักของระบบ (ระบบนำทางหาเส้นทางเดินสั้นที่สุด, การค้นหาห้องสอบ, การจัดการทางปิดชั่วคราว และการรองรับ Scale) รวมถึงขั้นตอนการติดตั้งและรัน Sandbox ส่วนตัวบน AWS
 
 ---
 
@@ -19,11 +19,11 @@
 [Live Demo (Production บน AWS S3)](http://torch-v2-site-287785301136.s3-website-ap-southeast-1.amazonaws.com/)
 *(หมายเหตุ: Production S3 Bucket โฮสต์ภายใต้ชื่อ `torch-v2-site-287785301136` ตาม CloudFormation Stack ดั้งเดิม)*
 
-### ฟีเจอร์หลักในระบบ (V4)
+### ฟีเจอร์หลักในระบบ
 1. **Interactive 2D SVG & 3D Floor Map:** แผนที่ผังอาคาร 2D SVG แบบ Interactive ซูม/เลื่อนและเลือกห้องเป้าหมายได้อิสระ พร้อมมุมมอง 3D Floor Plan (Three.js WebGL) ครบทั้ง 4 ชั้นของอาคาร LC-3 พร้อมกลไก Fallback กลับสู่ 2D อัตโนมัติเมื่ออุปกรณ์ไม่รองรับ WebGL
-2. **Indoor Navigation & Shortest-Path Routing (V4):** ระบบคำนวณและวาดเส้นทางเดินนำทางจริงจากจุดเริ่มต้นไปยังห้องเป้าหมาย ผ่านอัลกอริทึม Dijkstra ข้ามชั้นผ่านบันได และคำนวณหลีกเลี่ยงทางเดินหรือห้องที่ปิดชั่วคราวโดยอัตโนมัติ *(V4 Planned)*
-3. **Exam & Schedule Search (V4):** ระบบค้นหาห้องเรียนและห้องสอบ ค้นหาด้วยรหัสวิชา (เช่น `CS361`, `BAS350`) วันและเวลาสอบ แล้วแสดงห้อง พิกัดชั้น และปุ่มกดเริ่มนำทางไปยังห้องสอบได้ทันที
-4. **Temporary Closures Management (V4):** เจ้าหน้าที่สามารถกำหนดสถานะ "ปิดปรับปรุง/ปิดชั่วคราว" สำหรับห้องเรียนและเส้นทางเดิน พร้อมระบุช่วงเวลา (`closed_from` ถึง `closed_until`) และเหตุผลผ่านหน้า `/staff` โดยระบบจะแสดงป้ายเตือนบนแผนที่และเลี่ยงเส้นทางนั้นในการนำทางแบบ Real-time *(V4 Planned)*
+2. **Indoor Navigation & Shortest-Path Routing:** ระบบคำนวณและวาดเส้นทางเดินนำทางจริงจากจุดเริ่มต้นไปยังห้องเป้าหมาย ผ่านอัลกอริทึม Dijkstra ข้ามชั้นผ่านบันได และคำนวณหลีกเลี่ยงทางเดินหรือห้องที่ปิดชั่วคราวโดยอัตโนมัติ
+3. **Exam & Schedule Search:** ระบบค้นหาห้องเรียนและห้องสอบ ค้นหาด้วยรหัสวิชา (เช่น `CS361`, `BAS350`) วันและเวลาสอบ แล้วแสดงห้อง พิกัดชั้น และปุ่มกดเริ่มนำทางไปยังห้องสอบได้ทันที
+4. **Temporary Closures Management:** เจ้าหน้าที่สามารถกำหนดสถานะ "ปิดปรับปรุง/ปิดชั่วคราว" สำหรับห้องเรียนและเส้นทางเดิน พร้อมระบุช่วงเวลา (`closed_from` ถึง `closed_until`) และเหตุผลผ่านหน้า `/staff` โดยระบบจะแสดงป้ายเตือนบนแผนที่และเลี่ยงเส้นทางนั้นในการนำทางแบบ Real-time
 5. **My Schedule & Calendar Sync:** ผู้ใช้งานที่เข้าสู่ระบบสามารถบันทึก (Pin) คาบเรียนหรือการสอบเก็บไว้ในตารางส่วนตัว ส่งออกไฟล์ปฏิทินมาตรฐาน `.ics` (พร้อมกฎ Recurrence ตลอดภาคการศึกษา) หรือกดปุ่มซิงก์เข้า Google Calendar ได้ในคลิกเดียว (GIS Token Flow)
 6. **Web-based Room & Schedule Editor (`/staff`):** หน้าเว็บสำหรับเจ้าหน้าที่และผู้ดูแลระบบในการจัดการข้อมูลห้องเรียน ปรับปรุงตารางการใช้งาน และกำหนดทางปิดชั่วคราว
 7. **Unified Authentication & User Administration (`/login`, `/admin`):** ระบบยืนยันตัวตนผ่าน AWS Cognito User Pool รองรับการเปลี่ยนรหัสผ่านในการเข้าใช้งานครั้งแรก (`NEW_PASSWORD_REQUIRED`) พร้อมแผงควบคุมสิทธิ์และจัดการผู้ใช้สำหรับ Admin
@@ -35,7 +35,7 @@
 ![Current Deployed Architecture](docs/TorchV3_architecture.drawio.png)
 
 > [!NOTE]
-> **สถานะสถาปัตยกรรม:** ปัจจุบันระบบที่ Deploy ใช้งานจริงบน Cloud ยังคงรันอยู่บนโครงสร้างสถาปัตยกรรม V3 (ตามภาพผังข้างต้น) สำหรับแผนผังสถาปัตยกรรมเป้าหมาย **Perimeter V4** ที่กำลังพัฒนาใน Milestone นี้ (เพิ่ม Lambda `get-graph`, `get-route`, `update-closure` และตาราง `SmartFacultyGraph`) สามารถดูได้ที่ [docs/Perimeter_V4_architecture.drawio.png](docs/Perimeter_V4_architecture.drawio.png) (และไฟล์ต้นฉบับ [docs/Perimeter_V4_architecture.drawio](docs/Perimeter_V4_architecture.drawio))
+> **สถานะสถาปัตยกรรม:** ปัจจุบันระบบที่ Deploy ใช้งานจริงบน Production (`ap-southeast-1`) รันสถาปัตยกรรม Serverless รุ่นล่าสุด (V4–V7) ครบทั้ง 14 Lambda Functions (รวม `get-graph`, `get-route`, `update-closure`), Amazon DynamoDB 4 ตาราง (รวม `SmartFacultyGraph`), Amazon Cognito, S3 Static Website และ GitHub Actions OIDC ภาพด้านบนแสดงโครงสร้างพื้นฐานรุ่น V3 ส่วนภาพ V7 ติดตามที่ ([#230](https://github.com/PhurinKaewpuangsek/perimeter/issues/230))
 
 - **Frontend Client:** React 18, Vite, TypeScript, Tailwind CSS, Three.js (`@react-three/fiber`, `@react-three/drei`), Phosphor Icons (โฮสต์บน AWS S3 Static Website)
 - **Authentication & RBAC:** AWS Cognito User Pool (`admin`, `staff`, `user` groups — CloudFormation Identifier: `TorchUserPool`) ควบคุมการเข้าถึงด้วย JSON Web Tokens (IdToken / AccessToken)
@@ -47,12 +47,12 @@
   - `SmartFacultyGraph`: ข้อมูลโครงสร้างกราฟทางเดิน LC3 ทั้งหมด (Nodes, Edges) และสถานะการปิดทางชั่วคราว (PK: `graph_id`, SK: `element_id`)
 - **Infrastructure as Code (IaC):** AWS SAM (`template.yaml`), `samconfig.toml` — บริหารจัดการตามหลัก **No ClickOps**
 - **Data Extractor & Tooling:** Node.js Scripts สำหรับสกัดข้อมูลผัง SVG, สร้างกราฟทางเดิน, ตรวจสอบความถูกต้อง (Seed Validator) และซิงก์ Environment Variables
-- **CI/CD Pipeline:** GitHub Actions ตรวจสอบ Lint, Vitest, Lambda Tests, Automated Pre-gzip Asset Compression และ Deploy ขึ้น Production เมื่อ Merge เข้า `main`
+- **CI/CD Pipeline:** GitHub Actions รัน Lint, Frontend unit tests, Vitest UI และ Build ส่วน CD บีบอัดไฟล์เว็บล่วงหน้าและ Deploy ขึ้น Production ตามเงื่อนไขของแต่ละ workflow เมื่อ Merge เข้า `main`
 
 ### Request Path & Data Flow
-1. **Public Read Routes:** การเรียกดูผังห้อง (`GET /api/locations`), ตารางเรียน (`GET /api/schedules`), กราฟทางเดิน (`GET /api/graph`), และการคำนวณเส้นทางเดิน (`GET /api/route` [planned]) ส่งผ่าน API Gateway ไปยัง Lambda ได้โดยตรงโดยไม่ต้องล็อกอิน มีการแคชผลลัพธ์เพื่อรองรับโหลดสูง
+1. **Public Read Routes:** การเรียกดูผังห้อง (`GET /api/locations`), ตารางเรียน (`GET /api/schedules`), กราฟทางเดิน (`GET /api/graph`), และการคำนวณเส้นทางเดิน (`GET /api/route`) ส่งผ่าน API Gateway ไปยัง Lambda ได้โดยตรงโดยไม่ต้องล็อกอิน มีการแคชผลลัพธ์เพื่อรองรับโหลดสูง
 2. **Personal Schedule Routes (`My Schedule`):** การอ่านและบันทึกตารางส่วนตัว (`GET`, `POST`, `DELETE /api/pins`) เบราว์เซอร์จะแนบ Cognito `IdToken` ใน Header `Authorization` โดย API Gateway ตรวจสอบความถูกต้องของ Token และ Lambda ใช้ค่า `claims.sub` แยกข้อมูลเฉพาะของผู้ใช้แต่ละคน
-3. **Role-Protected Write Routes (`Staff & Admin`):** การแก้ไขข้อมูลห้อง ตารางสอน การจัดการผู้ใช้ (`/api/users`) และการบันทึกทางปิดชั่วคราว (`PUT /api/graph/closures` [planned]) จะถูกตรวจสอบความถูกต้องของ Token ที่ API Gateway และตรวจสอบกลุ่มสิทธิ์ (`cognito:groups`) ซ้ำที่ Lambda Handler เพื่อป้องกัน Privilege Escalation
+3. **Role-Protected Write Routes (`Staff & Admin`):** การแก้ไขข้อมูลห้อง ตารางสอน การจัดการผู้ใช้ (`/api/admin/users`) และการบันทึกทางปิดชั่วคราว (`PUT /api/graph/closures`) จะถูกตรวจสอบความถูกต้องของ Token ที่ API Gateway และตรวจสอบกลุ่มสิทธิ์ (`cognito:groups`) ซ้ำที่ Lambda Handler เพื่อป้องกัน Privilege Escalation
 
 ### Environments
 
@@ -122,10 +122,10 @@ npm run bootstrap
 
 | Role | Cognito Group | สิทธิ์การเข้าถึง API (API Permissions) | หน้าจอที่เข้าถึงได้และหน้าเริ่มต้นหลัง Login |
 | :--- | :--- | :--- | :--- |
-| **Admin** | `admin` | Full Access: อ่าน/เขียน/แก้ไข/ลบ ข้อมูลห้อง ตารางเรียน ทางปิดชั่วคราว (`POST`, `PUT`, `DELETE`), จัดการ Pin ของตนเอง และจัดการบัญชีผู้ใช้ทั้งหมด (`/api/users`) | เข้าถึงได้ทุกหน้า (`/map`, `/staff`, `/admin` พร้อม Danger Zone) — หน้าเริ่มต้น: `/admin` |
-| **Staff** | `staff` | Edit & Closure Access: อ่าน สร้าง และแก้ไขข้อมูลห้องและตารางเรียน (`POST`, `PUT`), จัดการสถานะทางปิดชั่วคราว (`PUT /api/graph/closures` [planned]) และจัดการ Pin ตนเอง; **ไม่อนุญาตให้ลบข้อมูลหลักหรือจัดการบัญชีผู้ใช้** (`DELETE` &rarr; `403 Forbidden`) | เข้าถึง `/map`, `/staff` (ซ่อนปุ่มลบถาวรและเมนู Admin) — หน้าเริ่มต้น: `/staff` |
+| **Admin** | `admin` | อ่าน แก้ไข และลบข้อมูลห้อง สร้าง แก้ไข และลบตารางเรียน จัดการทางปิดชั่วคราวและ Pin ของตนเอง และจัดการบัญชีผู้ใช้ทั้งหมด (`/api/admin/users`) | เข้าถึงได้ทุกหน้า (`/map`, `/staff`, `/admin` พร้อม Danger Zone) — หน้าเริ่มต้น: `/admin` |
+| **Staff** | `staff` | Edit & Closure Access: อ่านและแก้ไขข้อมูลห้อง สร้าง แก้ไข และลบตารางเรียน จัดการสถานะทางปิดชั่วคราว (`PUT /api/graph/closures`) และจัดการ Pin ตนเอง การลบห้องและการจัดการบัญชีผู้ใช้สงวนให้ Admin | เข้าถึง `/map`, `/staff` (มีเครื่องมือจัดการห้อง ตาราง และทางปิด) — หน้าเริ่มต้น: `/staff` |
 | **User** | `user` | Personal Schedule Access: ดูแผนที่ ตารางเรียน รอบสอบ และเส้นทางเดินสาธารณะ จัดการตารางเรียนส่วนตัว (`GET`, `POST`, `DELETE /api/pins`); เรียก API แก้ไขข้อมูลส่วนกลาง &rarr; `403 Forbidden` | เข้าถึง `/map` และแผง My Schedule — หน้าเริ่มต้น: `/map` |
-| **Guest** | *(ไม่มี Token)* | Read Only & Navigation: เข้าใช้งานแผนที่ 2D/3D ค้นหารอบสอบ คำนวณเส้นทางเดิน (`GET /api/locations`, `/api/schedules`, `/api/graph` [planned], `/api/route` [planned]); เรียก API เขียนหรือ `/api/pins` &rarr; `401 Unauthorized` | เข้าถึง `/` และ `/map` (เมื่อกด Pin ระบบจะนำทางไป `/login`) |
+| **Guest** | *(ไม่มี Token)* | Read Only & Navigation: เข้าใช้งานแผนที่ 2D/3D ค้นหารอบสอบ คำนวณเส้นทางเดิน (`GET /api/locations`, `/api/schedules`, `/api/graph`, `/api/route`); เรียก API เขียนหรือ `/api/pins` &rarr; `401 Unauthorized` | เข้าถึง `/` และ `/map` (เมื่อกด Pin ระบบจะนำทางไป `/login`) |
 
 ### การสร้าง Demo Accounts
 สร้างบัญชีทดสอบในแต่ละบทบาทผ่าน Environment Variables (ห้ามบันทึกรหัสผ่านลงในโค้ด):
@@ -148,7 +148,7 @@ npm run seed:users
 ## ฟีเจอร์และความสามารถใหม่ใน V4 (V4 Capabilities)
 
 ### 1. Indoor Navigation & Dijkstra Shortest Path
-- การคำนวณเส้นทางเดินทำที่ฝั่ง Server ผ่าน Lambda `functions/get-route/` (`GET /api/route?from=<id>&to=<id>&at=<ISO>` [planned]) เพื่อให้ผลลัพธ์สอดคล้องกันทุกอุปกรณ์ และสะท้อนสถานะทางปิดล่าสุด
+- การคำนวณเส้นทางเดินทำที่ฝั่ง Server ผ่าน Lambda `functions/get-route/` (`GET /api/route?from=<id>&to=<id>&at=<ISO>`) เพื่อให้ผลลัพธ์สอดคล้องกันทุกอุปกรณ์ และสะท้อนสถานะทางปิดล่าสุด
 - รองรับการเดินข้ามชั้นผ่านโหนดบันได (`Connecting Stairs`) พร้อมแสดงระยะทางรวม (Distance) และจุดเลี้ยวบนแผนที่แบบ Real-time
 - หากเส้นทางหลักติดทางปิด ระบบจะเลือกเดินอ้อมเส้นทางอื่นโดยอัตโนมัติ
 
