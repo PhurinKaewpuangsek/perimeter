@@ -8,6 +8,7 @@ import {
   isExamSchedule,
 } from '../services/scheduleDisplay.ts'
 import { getSession } from '../services/authService.ts'
+import CategoryPinIcon from './CategoryPinIcon.tsx'
 import PinButton from './PinButton.tsx'
 
 interface SearchResultListProps {
@@ -283,8 +284,9 @@ export default function SearchResultList({
                 onClick={() => onSelectRoom(room.id)}
                 className="flex w-full cursor-pointer flex-col items-start gap-0.5 px-4 py-3 text-left transition-colors hover:bg-surface-2"
               >
-                <span className="text-button font-bold text-ink">
-                  {room.code || room.roomNumber || room.id}
+                <span className="flex items-center gap-2 text-button font-bold text-ink">
+                  <CategoryPinIcon category={room.category} roomName={room.nameThai} />
+                  <span>{room.code || room.roomNumber || room.id}</span>
                 </span>
                 <span className="text-button text-ink-2">{room.nameThai || 'ไม่มีชื่อห้อง'}</span>
                 {schedules
@@ -350,15 +352,16 @@ export default function SearchResultList({
                 onClick={() => onSelectRoom(room.id)}
                 className="card card-hover group flex w-full cursor-pointer flex-col items-start gap-1 p-3 text-left hover:border-line"
               >
-                {/* Header Row: Room Code + Floor + View CTA */}
-                <div className="flex w-full items-center justify-between">
-                  <div className="flex items-baseline gap-2">
+                {/* Header Row: Room Pin Icon + Room Code + Floor + View CTA */}
+                <div className="flex w-full items-center justify-between gap-2">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <CategoryPinIcon category={room.category} roomName={room.nameThai} size="sm" />
                     <span className="font-mono text-button font-bold text-ink transition-colors group-hover:text-accent">
                       {room.code || room.roomNumber || room.id}
                     </span>
                     <span className="text-xs font-medium text-ink-3">ชั้น {room.floor}</span>
                   </div>
-                  <span className="text-xs font-medium text-ink-3 transition-colors group-hover:text-ink">
+                  <span className="shrink-0 text-xs font-medium text-ink-3 transition-colors group-hover:text-ink">
                     ดูห้อง →
                   </span>
                 </div>

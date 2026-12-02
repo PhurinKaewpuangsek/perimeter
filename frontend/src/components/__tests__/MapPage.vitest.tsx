@@ -181,6 +181,9 @@ describe('MapPage course search (issue #91)', () => {
     const user = userEvent.setup()
     renderMap()
     const examples = screen.getByRole('list', { name: 'ตัวอย่างการค้นหา' })
+    for (const button of within(examples).getAllByRole('button')) {
+      expect(within(button).getByTestId('category-pin-icon').querySelector('svg')).toBeInTheDocument()
+    }
     await user.click(within(examples).getByRole('button', { name: /ES357/ }))
     expect(screen.getByRole('textbox', { name: 'ค้นหาห้อง' })).toHaveValue('ES357')
   })
@@ -1041,6 +1044,7 @@ describe('MapPage navigation (issue #145)', () => {
     const reopened = within(screen.getByRole('list', { name: 'ตัวเลือกจุดเริ่มต้น' })).getAllByRole('button')
     expect(reopened[0]).toHaveTextContent('ห้อง 121')
     expect(reopened[0]).toHaveTextContent('ปลายทางล่าสุด')
+    expect(within(reopened[0]).getByTestId('category-pin-icon')).toHaveClass('h-6', 'w-6')
 
     await user.click(reopened[0])
     expect(lastRouteCall()).toEqual(['LC3-F1-R121', 'LC3-F1-R105'])

@@ -603,7 +603,7 @@ function CompactWeekSummary({
     nowMinute >= timelineStart && nowMinute <= timelineEnd ? ((nowMinute - timelineStart) / totalMinutes) * 100 : null
 
   return (
-    <div className="rounded-2xl border border-line-soft bg-white p-3.5 sm:p-4 shadow-xs">
+    <div data-testid="compact-week-summary-card" className="rounded-none border border-line-soft bg-white p-3.5 sm:p-4">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line-soft pb-2">
         <WeekNavigator weekStart={weekStart} thisWeekStart={thisWeekStart} onChange={onWeekChange} />
         <button
@@ -641,10 +641,10 @@ function CompactWeekSummary({
               }
             }}
             aria-label="เปิดตารางการใช้ห้องแบบเต็ม"
-            className="block w-full cursor-pointer rounded-xl text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            className="block w-full cursor-pointer rounded-none text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
             {/* Mini Time Rail Tick Marks */}
-        <div className="relative ml-12 mr-1 mt-2.5 h-3 text-[10px] font-mono text-ink-3 select-none" aria-hidden="true">
+        <div className="relative ml-[4.5rem] mr-1 mt-2.5 h-3 text-[10px] font-mono text-ink-3 select-none" aria-hidden="true">
           {RAIL_HOURS.map((h) => (
             <span
               key={h}
@@ -656,7 +656,7 @@ function CompactWeekSummary({
           ))}
         </div>
 
-        {/* Monday to Sunday, each with its date */}
+        {/* Monday to Sunday, each with its date on one horizontal line */}
         <div className="mt-1 space-y-1.5">
           {weekDays.map(({ day, date }) => {
             const daySlots = layout.days[day]
@@ -668,18 +668,16 @@ function CompactWeekSummary({
 
             return (
               <div key={day} className="flex items-center gap-2" data-today={isToday ? 'true' : undefined}>
-                <div className="flex w-10 shrink-0 items-center gap-1.5 select-none">
+                <div className="flex w-16 shrink-0 items-center gap-1.5 select-none">
                   <span className="h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: dayMeta.hex }} aria-hidden="true" />
-                  <span className="flex flex-col items-start leading-none">
-                    <span className="font-mono text-xs font-bold text-ink">{COMPACT_DAY_LABELS[day]}</span>
-                    <span
-                      className={`mt-0.5 rounded-full px-1 font-mono text-[10px] ${
-                        isToday ? 'bg-[#d93025] font-semibold text-white' : 'text-ink-3'
-                      }`}
-                      title={isToday ? 'วันนี้' : undefined}
-                    >
-                      {Number(date.slice(8))}
-                    </span>
+                  <span className="w-4 font-mono text-xs font-bold text-ink">{COMPACT_DAY_LABELS[day]}</span>
+                  <span
+                    className={`flex h-5 w-6 items-center justify-center rounded-full font-mono text-[11px] tabular-nums ${
+                      isToday ? 'bg-ink font-medium text-white' : 'text-ink-3'
+                    }`}
+                    title={isToday ? 'วันนี้' : undefined}
+                  >
+                    {Number(date.slice(8))}
                   </span>
                 </div>
 
@@ -689,7 +687,7 @@ function CompactWeekSummary({
                     return (
                       <div
                         key={laneIdx}
-                        className="relative h-6.5 w-full rounded-md border border-line-soft/40 bg-surface-2/70 overflow-hidden"
+                        className="relative h-6.5 w-full rounded-none border border-line-soft/40 bg-surface-2/70 overflow-hidden"
                       >
                         <div className="absolute inset-0 pointer-events-none" aria-hidden="true">
                           {RAIL_HOURS.map((h) => (
@@ -713,7 +711,7 @@ function CompactWeekSummary({
                           return (
                             <div
                               key={`${item.slot.eventCode}-${item.startMinute}`}
-                              className={`absolute inset-y-0.5 rounded px-1 flex items-center justify-center font-mono text-[10px] font-bold text-white shadow-xs truncate select-none ${entryColors(
+                              className={`absolute inset-y-0.5 rounded-none px-1 flex items-center justify-center font-mono text-[10px] font-medium text-white truncate select-none ${entryColors(
                                 item.slot,
                                 colorMap,
                               )}`}
