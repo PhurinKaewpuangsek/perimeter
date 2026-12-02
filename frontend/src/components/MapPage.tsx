@@ -14,6 +14,7 @@ import { useSearchParams } from 'react-router-dom'
 import {
   X,
   MapPin,
+  BookOpen,
   CalendarPlus,
   CalendarBlank,
   GraduationCap,
@@ -42,6 +43,7 @@ import LoadingScreen from './LoadingScreen'
 import TopBar from './TopBar'
 import SearchBar from './SearchBar'
 import CategoryBadge from './CategoryBadge'
+import CategoryPinIcon from './CategoryPinIcon'
 import NavigationPanel from './NavigationPanel'
 import CategoryFilter from './CategoryFilter'
 import SearchResultList from './SearchResultList'
@@ -82,14 +84,20 @@ const CLOSURE_CLOCK_MS = 60_000
 const HOVER_FLOOR_SWITCH_DELAY_MS = 250
 // Example searches for the empty sidebar: one of each kind the search understands.
 const EXPLORE_EXAMPLES = [
-  { query: '116', hint: 'เลขห้อง' },
-  { query: 'ES357', hint: 'รหัสวิชา' },
-  { query: 'ห้องน้ำ', hint: 'สิ่งอำนวยความสะดวก' },
+  { query: '116', hint: 'เลขห้อง', pinCategory: 'lecture_room' },
+  { query: 'ES357', hint: 'รหัสวิชา', icon: BookOpen },
+  { query: 'ห้องน้ำ', hint: 'สิ่งอำนวยความสะดวก', pinCategory: 'toilet' },
 ] as const
 
 // Short enough for a 375px screen, but still says course codes work: a tester on Android
 // was unsure the search found courses when it only said "ค้นหาห้อง" (#193).
 const MOBILE_SEARCH_PLACEHOLDER = 'ค้นหาห้องหรือรหัสวิชา เช่น 116, ES357'
+
+function findRoomSchedule(schedules: ScheduleSlot[], roomCode: string | undefined) {
+  if (!roomCode) return []
+  const normalizedCode = roomCode.toLowerCase()
+  return schedules.filter((slot) => slot.roomCode?.toLowerCase() === normalizedCode)
+}
 
 /** Shown in the room panel when closures failed to load, so the room may be closed. */
 function ClosureStatusUnavailable({ onRetry }: { onRetry: () => void }) {
@@ -245,7 +253,7 @@ function RoomDetailContent({
 
         {/* Quick Meta Chips: Category + Capacity */}
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <CategoryBadge category={room.category} />
+          <CategoryBadge category={room.category} name={room.nameThai} />
 
           {room.capacity !== undefined && (
             <span className="chip">
@@ -458,6 +466,7 @@ export default function MapPage() {
   const hoverFloorTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const inputRef = useRef<HTMLInputElement>(null)
+  const [mapResetRequest, setMapResetRequest] = useState(0)
   const sheetRef = useRef<HTMLDivElement>(null)
   const sheetContentRef = useRef<HTMLDivElement>(null)
   const touchStartRef = useRef<{
@@ -484,12 +493,17 @@ export default function MapPage() {
     [rooms, selectedRoomId]
   )
 
+  // Every room's schedules are already loaded for search, so the room card can show its own at once.
+  const knownRoomSchedules = useMemo(() => {
+    if (!selectedRoom?.code || schedulesLoading || schedulesError) return undefined
+    return findRoomSchedule(schedules, selectedRoom.code)
+  }, [schedules, schedulesLoading, schedulesError, selectedRoom?.code])
   const {
     schedules: roomSchedules,
     loading: roomSchedulesLoading,
     error: roomSchedulesError,
     reload: reloadRoomSchedules,
-  } = useRoomSchedules(selectedRoom?.code)
+  } = useRoomSchedules(selectedRoom?.code, knownRoomSchedules)
 
   // Exams also get their own list tab
   const examSchedules = useMemo(
@@ -591,10 +605,7 @@ export default function MapPage() {
     if (!isDesktop) setIsFilterExpanded(false)
 
     const targetRoom = rooms.find((r) => r.id === roomId)
-    const roomCodeLower = targetRoom?.code?.toLowerCase()
-    const targetRoomSchedules = schedules.filter(
-      (s) => s.roomCode?.toLowerCase() === roomCodeLower
-    )
+    const targetRoomSchedules = findRoomSchedule(schedules, targetRoom?.code)
 
     const resolution = resolveScheduleTabOnRoomSelect({
       query,
@@ -695,6 +706,25 @@ export default function MapPage() {
       setIsDropdownOpen(false)
     }
     if (!isDesktop) setIsFilterExpanded(false)
+  }
+
+  /** Clicking the top-left logo on /map resets search, selection, route, floor and camera (#224). */
+  function handleResetMap() {
+    setSelectedRoomId(null)
+    setTargetExamCode(null)
+    setFocusDate(null)
+    setActiveScheduleTab('class')
+    setQuery('')
+    setCategoryKey(DEFAULT_CATEGORY_KEY)
+    setIsDropdownOpen(false)
+    setIsFilterExpanded(false)
+    setRouteFrom(BUILDING_ENTRANCE_ID)
+    setRouteTo(null)
+    setLastDestinationId(null)
+    setIsNavCollapsed(false)
+    setCurrentFloor(1)
+    setIsSidebarCollapsed(false)
+    setMapResetRequest((request) => request + 1)
   }
 
   function handleDismissDetailMobile() {
@@ -1041,6 +1071,7 @@ export default function MapPage() {
     <main className="relative h-[100dvh] w-screen overflow-hidden bg-surface-2 select-none">
       {/* Fixed 64px top bar + desktop bottom dock */}
       <TopBar
+        onLogoClick={handleResetMap}
         sidebarWidth={isDesktop ? 460 : undefined}
         isSidebarCollapsed={isSidebarCollapsed}
         onToggleSidebar={isDesktop ? () => {
@@ -1070,6 +1101,7 @@ export default function MapPage() {
           sidebarWidth={isSidebarCollapsed ? 0 : 460}
           onSelectRoom={handleMapRoomSelect}
           onClearSelection={handleMapBackgroundClick}
+          resetRequest={mapResetRequest}
           viewMode={mapView}
           onViewModeChange={setMapView}
           hideBottomControls={isDesktop || (isNavigating && !isNavCollapsed)}
@@ -1192,19 +1224,24 @@ export default function MapPage() {
                     <div className="space-y-3">
                       <p className="text-button text-ink-2">แตะห้องบนแผนที่ หรือลองค้นหา</p>
                       <ul aria-label="ตัวอย่างการค้นหา" className="flex flex-wrap gap-2">
-                        {EXPLORE_EXAMPLES.map(({ query: example, hint }) => (
-                          <li key={example}>
+                        {EXPLORE_EXAMPLES.map((example) => (
+                          <li key={example.query}>
                             <button
                               type="button"
                               onClick={() => {
-                                setQuery(example)
+                                setQuery(example.query)
                                 setIsDropdownOpen(true)
                                 inputRef.current?.focus()
                               }}
-                              className="btn btn-secondary btn-sm"
+                              className="btn btn-secondary btn-sm pl-1.5 pr-3"
                             >
-                              <span className="text-ink">{example}</span>
-                              <span className="font-normal text-ink-3">{hint}</span>
+                              {'icon' in example ? (
+                                <CategoryPinIcon icon={example.icon} />
+                              ) : (
+                                <CategoryPinIcon category={example.pinCategory} />
+                              )}
+                              <span className="text-ink">{example.query}</span>
+                              <span className="font-normal text-ink-3">{example.hint}</span>
                             </button>
                           </li>
                         ))}

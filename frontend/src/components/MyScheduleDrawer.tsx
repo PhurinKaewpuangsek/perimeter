@@ -229,8 +229,8 @@ export default function MyScheduleDrawer() {
                 <span className="block text-xs font-medium text-ink-2">
                   ส่งออกไปยังแอปปฏิทิน
                 </span>
-                {/* Fixed two-column grid with constant labels so buttons never reflow while syncing or when pins change. */}
-                <div className="grid grid-cols-2 gap-2">
+                {/* Stack on narrow phones (< sm) so icon + Thai label never clip; two columns on wider screens. */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   {syncEnabled && (
                     <button
                       type="button"
@@ -253,7 +253,7 @@ export default function MyScheduleDrawer() {
                     onClick={handleExportIcs}
                     disabled={pins.length === 0}
                     data-testid="export-ics-button"
-                    className="btn btn-primary btn-sm gooey-fluid-btn col-start-2 w-full"
+                    className="btn btn-primary btn-sm gooey-fluid-btn sm:col-start-2 w-full"
                   >
                     <DownloadSimple size={14} weight="bold" />
                     <span>ดาวน์โหลด (.ics)</span>

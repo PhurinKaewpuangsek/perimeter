@@ -152,10 +152,9 @@ function MapContainer({
 
   useEffect(() => {
     onRegisterReset?.(() => {
-      onClearSelection?.()
       transformRef.current?.resetTransform(motion(650), 'easeOutCubic')
     })
-  }, [onRegisterReset, onClearSelection, motion])
+  }, [onRegisterReset, motion])
 
   useEffect(() => {
     // While navigating, the route framing below decides the view.

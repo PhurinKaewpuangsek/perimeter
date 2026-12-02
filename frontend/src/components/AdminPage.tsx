@@ -1037,7 +1037,7 @@ export default function AdminPage() {
                           </div>
                           <div className="flex items-center gap-2 mt-2 text-[11px] text-ink-3">
                             <span>ชั้น {room.floor}</span>
-                            <CategoryBadge category={room.category} />
+                            <CategoryBadge category={room.category} name={room.nameThai} />
                             {room.capacity !== undefined && (
                               <>
                                 <span className="inline-flex items-center gap-1">
@@ -1375,7 +1375,7 @@ export default function AdminPage() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-ink-2 pt-1">
-                  <CategoryBadge category={selectedRoom.category} />
+                  <CategoryBadge category={selectedRoom.category} name={selectedRoom.nameThai} />
                   <span className="px-2 py-0.5 bg-surface-2 border border-line-soft font-medium inline-flex items-center gap-1">
                     <Users size={12} weight="bold" />
                     {selectedRoom.capacity

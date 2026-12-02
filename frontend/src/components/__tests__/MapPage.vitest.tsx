@@ -1,6 +1,6 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router-dom'
+import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router-dom'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { PinsContext, defaultContextValue } from '../../hooks/usePins'
 import { MODAL_OVERLAY_Z, rootZIndex } from '../../test/stacking'
@@ -186,6 +186,9 @@ describe('MapPage course search (issue #91)', () => {
     const user = userEvent.setup()
     renderMap()
     const examples = screen.getByRole('list', { name: 'ตัวอย่างการค้นหา' })
+    for (const button of within(examples).getAllByRole('button')) {
+      expect(within(button).getByTestId('category-pin-icon').querySelector('svg')).toBeInTheDocument()
+    }
     await user.click(within(examples).getByRole('button', { name: /ES357/ }))
     expect(screen.getByRole('textbox', { name: 'ค้นหาห้อง' })).toHaveValue('ES357')
   })
@@ -431,6 +434,67 @@ describe('MapPage course search (issue #91)', () => {
         expect(screen.getByRole('textbox')).toHaveValue('CS102')
         expect(screen.queryByRole('heading', { level: 2 })).not.toBeInTheDocument()
         expect(document.querySelectorAll('[role="button"][aria-pressed="true"]')).toHaveLength(0)
+      })
+
+      it('resets search, selection, route and URL when clicking the logo (#224)', async () => {
+        const user = userEvent.setup()
+        const router = createMemoryRouter([{ path: '/map', element: <MapPage /> }], {
+          initialEntries: ['/map?room=LC3-F1-R105&q=CS102'],
+        })
+        render(<RouterProvider router={router} />)
+
+        expect(screen.getByRole('textbox')).toHaveValue('CS102')
+        expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('105')
+
+        await user.click(screen.getByRole('button', { name: 'นำทางมาที่นี่' }))
+        expect(screen.getByRole('button', { name: 'ล้างเส้นทาง' })).toBeInTheDocument()
+
+        // Click the top-left Perimeter logo
+        const logo = screen.getByTestId('back-to-home')
+        expect(logo).toHaveAttribute('href', '/map')
+        await user.click(logo)
+
+        expect(screen.getByRole('textbox')).toHaveValue('')
+        expect(screen.queryByRole('heading', { level: 2 })).not.toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: 'ล้างเส้นทาง' })).not.toBeInTheDocument()
+        expect(screen.getByRole('button', { name: '1st Floor' })).toHaveAttribute('aria-pressed', 'true')
+        expect(router.state.location).toMatchObject({ pathname: '/map', search: '' })
+      })
+
+      it('restores floor one and the default 2D camera from the logo', async () => {
+        const user = userEvent.setup()
+        renderMap()
+        const switchTo2D = screen.queryByRole('button', { name: 'แผนที่ 2D' })
+        if (switchTo2D) await user.click(switchTo2D)
+        const content = screen.getByTestId('map-background').closest<HTMLElement>('.react-transform-component')
+        expect(content).not.toBeNull()
+        const initialTransform = content?.style.transform
+
+        const floorTwo = screen.getByRole('button', { name: '2nd Floor' })
+        await user.click(floorTwo)
+        expect(floorTwo).toHaveAttribute('aria-pressed', 'true')
+        await user.click(screen.getByRole('button', { name: 'ขยายแผนที่' }))
+        await waitFor(() => expect(content?.style.transform).not.toBe(initialTransform))
+
+        await user.click(screen.getByTestId('back-to-home'))
+        expect(screen.getByRole('button', { name: '1st Floor' })).toHaveAttribute('aria-pressed', 'true')
+        await waitFor(() => expect(content?.style.transform).toBe(initialTransform))
+      })
+
+      it('clears the applied category and closes the search filters from the logo', async () => {
+        mockViewport(true)
+        const user = userEvent.setup()
+        renderMap()
+        await user.click(screen.getByRole('button', { name: 'แสดงตัวกรอง' }))
+        await user.click(screen.getByRole('button', { name: 'ห้องปฏิบัติการ' }))
+        expect(screen.getByRole('button', { name: 'ห้องปฏิบัติการ' })).toHaveAttribute('aria-pressed', 'true')
+        await user.click(screen.getByRole('button', { name: 'ซ่อนแผงด้านซ้าย' }))
+        expect(screen.getByRole('button', { name: 'ขยายแผงด้านซ้าย' })).toBeInTheDocument()
+
+        await user.click(screen.getByTestId('back-to-home'))
+        expect(screen.getByRole('button', { name: 'ซ่อนแผงด้านซ้าย' })).toBeInTheDocument()
+        await user.click(screen.getByRole('button', { name: 'แสดงตัวกรอง' }))
+        expect(screen.getByRole('button', { name: 'ห้องปฏิบัติการ' })).toHaveAttribute('aria-pressed', 'false')
       })
 
       it('search bar clear (X) button empties query and dismisses search results', async () => {
@@ -985,6 +1049,7 @@ describe('MapPage navigation (issue #145)', () => {
     const reopened = within(screen.getByRole('list', { name: 'ตัวเลือกจุดเริ่มต้น' })).getAllByRole('button')
     expect(reopened[0]).toHaveTextContent('ห้อง 121')
     expect(reopened[0]).toHaveTextContent('ปลายทางล่าสุด')
+    expect(within(reopened[0]).getByTestId('category-pin-icon')).toHaveClass('h-6', 'w-6')
 
     await user.click(reopened[0])
     expect(lastRouteCall()).toEqual(['LC3-F1-R121', 'LC3-F1-R105'])

@@ -14,6 +14,14 @@ export function getSlotDisplayLabel(slot: Pick<ScheduleSlot, 'eventType' | 'even
   return isActivitySchedule(slot) && slot.eventName ? slot.eventName : slot.eventCode
 }
 
+/** The event name when it adds information to the display label. */
+export function getSlotSecondaryName(slot: ScheduleSlot): string | null {
+  const normalize = (text: string) => text.replace(/[\s\-_.]+/g, '').toUpperCase()
+  return slot.eventName && normalize(slot.eventName) !== normalize(getSlotDisplayLabel(slot))
+    ? slot.eventName
+    : null
+}
+
 /** YYYY-MM-DD `days` after `date`, on the local calendar. */
 export function addDays(date: string, days: number): string {
   const [year, month, day] = date.split('-').map(Number)

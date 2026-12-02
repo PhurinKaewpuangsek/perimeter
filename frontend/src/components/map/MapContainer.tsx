@@ -1,4 +1,4 @@
-import { Component, lazy, Suspense, useCallback, useRef, useState } from 'react'
+import { Component, lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import CompassIcon from './CompassIcon'
 import type { ReactNode } from 'react'
 import MapContainer2D from './MapContainer2D'
@@ -24,16 +24,20 @@ class MapErrorBoundary extends Component<
     return this.state.failed ? this.props.fallback : this.props.children
   }
 }
-export default function MapContainer(props: MapContainerProps) {
+export default function MapContainer({ resetRequest, ...props }: MapContainerProps & { resetRequest?: number }) {
   const [internalView, setInternalView] = useState<'2d' | '3d'>('3d')
   const [failed, setFailed] = useState(false)
   const [compassHeading, setCompassHeading] = useState(-41.4)
   const view = props.viewMode ?? internalView
   const resetFnRef = useRef<() => void>(() => {})
-
   const handleRegisterReset = useCallback((fn: () => void) => {
     resetFnRef.current = fn
   }, [])
+
+  // The child map applies the new floor and route props before this effect resets its camera.
+  useEffect(() => {
+    if (resetRequest) resetFnRef.current()
+  }, [resetRequest])
 
   const handleReset = useCallback(() => {
     props.onClearSelection?.()

@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom'
 import SearchResultList from '../SearchResultList'
 import type { Room } from '../../types/room'
 import type { ScheduleSlot } from '../../types/schedule'
+import { getCategoryPinColor } from '../../services/roomDisplay'
 
 const room: Room = {
   id: 'LC3-F1-R103',
@@ -300,5 +301,24 @@ describe('SearchResultList exam dates', () => {
     expect(onHoverLocation).toHaveBeenLastCalledWith(room.id)
     fireEvent.mouseLeave(activityItem.closest('ul')!)
     expect(onHoverLocation).toHaveBeenLastCalledWith(null)
+  })
+
+  it.each(['preview', 'legacy'] as const)('renders the matching room category icon in the %s list', (variant) => {
+    render(
+      <SearchResultList
+        rooms={[room]}
+        variant={variant}
+        schedules={[]}
+        schedulesLoading={false}
+        schedulesError={null}
+        loading={false}
+        error={null}
+        onSelectRoom={vi.fn()}
+      />
+    )
+
+    const icon = screen.getByTestId('category-pin-icon')
+    expect(icon).toHaveStyle({ backgroundColor: getCategoryPinColor(room.category) })
+    expect(icon.querySelector('svg')).toBeInTheDocument()
   })
 })

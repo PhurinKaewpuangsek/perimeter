@@ -112,7 +112,7 @@ export function RoomDetailModal({
                 )}
               </div>
 
-              <CategoryBadge category={room.category} className="mt-3" />
+              <CategoryBadge category={room.category} name={room.nameThai} className="mt-3" />
 
               <div className="mt-5 border-t border-line-soft pt-4">
                 <h3 className="text-button font-medium text-ink">จุดสังเกตใกล้เคียง</h3>
