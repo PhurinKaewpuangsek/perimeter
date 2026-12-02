@@ -632,10 +632,11 @@ export function TuRegTimetableModal({
       aria-labelledby="tu-reg-modal-title"
       className="fixed inset-0 z-2002 flex items-end sm:items-center justify-center p-0 sm:p-4 md:p-6"
     >
+      {/* No backdrop blur: blurring the 3D map under it stalls the GPU when the table opens. */}
       <div
         data-testid="tu-reg-modal-backdrop"
         onClick={onClose}
-        className="fixed inset-0 bg-black/60 backdrop-blur-xs animate-fade-in"
+        className="fixed inset-0 bg-black/60 animate-fade-in"
       />
 
       {/* Wide on larger screens so 07:00–21:00 fits without horizontal scrolling */}
