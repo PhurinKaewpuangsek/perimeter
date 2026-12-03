@@ -1,0 +1,84 @@
+{
+  "measuredAt": "2026-12-02T17:25:50.776Z",
+  "site": "http://torch-v2-site-287785301136.s3-website-ap-southeast-1.amazonaws.com",
+  "apiCallsOnMapOpen": [
+    {
+      "run": "first open, browser cache on (after #149)",
+      "apiResponses": 3,
+      "servedFromBrowserCache": 0,
+      "sentToApiGateway": 3,
+      "wireBytes": 24076,
+      "detail": [
+        "network 200 /api/graph 9220B",
+        "network 200 /api/schedules?fresh=1 5006B",
+        "network 200 /api/locations 9850B"
+      ]
+    },
+    {
+      "run": "reopen after 5 s, browser cache on (after #149)",
+      "apiResponses": 3,
+      "servedFromBrowserCache": 1,
+      "sentToApiGateway": 2,
+      "wireBytes": 14221,
+      "detail": [
+        "cache 200 /api/locations 0B",
+        "network 200 /api/graph 9219B",
+        "network 200 /api/schedules?fresh=1 5002B"
+      ]
+    },
+    {
+      "run": "first open, browser cache disabled (before #149)",
+      "apiResponses": 3,
+      "servedFromBrowserCache": 0,
+      "sentToApiGateway": 3,
+      "wireBytes": 24066,
+      "detail": [
+        "network 200 /api/locations 9850B",
+        "network 200 /api/schedules?fresh=1 4997B",
+        "network 200 /api/graph 9219B"
+      ]
+    },
+    {
+      "run": "reopen after 5 s, browser cache disabled (before #149)",
+      "apiResponses": 3,
+      "servedFromBrowserCache": 0,
+      "sentToApiGateway": 3,
+      "wireBytes": 24064,
+      "detail": [
+        "network 200 /api/locations 9848B",
+        "network 200 /api/schedules?fresh=1 5000B",
+        "network 200 /api/graph 9216B"
+      ]
+    }
+  ],
+  "staticAssets": [
+    {
+      "path": "/assets/index-<hash>.js",
+      "contentEncoding": "gzip",
+      "cacheControl": "public, max-age=31536000, immutable",
+      "wireBytes": 245545,
+      "decodedBytes": 893513
+    },
+    {
+      "path": "/assets/index-<hash>.css",
+      "contentEncoding": "gzip",
+      "cacheControl": "public, max-age=31536000, immutable",
+      "wireBytes": 19247,
+      "decodedBytes": 107939
+    },
+    {
+      "path": "/assets/MapContainer3D-<hash>.js",
+      "contentEncoding": "gzip",
+      "cacheControl": "public, max-age=31536000, immutable",
+      "wireBytes": 180491,
+      "decodedBytes": 718964
+    },
+    {
+      "path": "/assets/index.browser-<hash>.js",
+      "contentEncoding": "gzip",
+      "cacheControl": "public, max-age=31536000, immutable",
+      "wireBytes": 4606,
+      "decodedBytes": 13330
+    }
+  ]
+}
