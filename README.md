@@ -32,7 +32,9 @@
 
 ## Architecture & Tech Stack
 
-![Current Deployed Architecture](docs/TorchV3_architecture.drawio.png)
+![Current Deployed Architecture (V7)](docs/Perimeter_V7_architecture.drawio.png)
+
+[ไฟล์แผนภาพ V7 (.drawio)](docs/Perimeter_V7_architecture.drawio)
 
 > [!NOTE]
 > **สถานะสถาปัตยกรรม:** ปัจจุบันระบบที่ Deploy ใช้งานจริงบน Production (`ap-southeast-1`) รันสถาปัตยกรรม Serverless รุ่นล่าสุด (V4–V7) ครบทั้ง 14 Lambda Functions (รวม `get-graph`, `get-route`, `update-closure`), Amazon DynamoDB 4 ตาราง (รวม `SmartFacultyGraph`), Amazon Cognito, S3 Static Website และ GitHub Actions OIDC ภาพด้านบนแสดงโครงสร้างพื้นฐานรุ่น V3 ส่วนภาพ V7 ติดตามที่ ([#230](https://github.com/PhurinKaewpuangsek/perimeter/issues/230))
