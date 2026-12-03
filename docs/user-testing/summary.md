@@ -99,4 +99,4 @@
 ## 6. ข้อจำกัดที่ทราบ
 
 - **ขนาดกลุ่มตัวอย่างและการวัดซ้ำหลังแก้:** การทดสอบจริงครอบคลุมผู้ทดสอบ 3 รายจาก 2 บทบาท (นักศึกษา 2 ราย / เจ้าหน้าที่ 1 ราย) และยังไม่มีการทดสอบซ้ำกับกลุ่มตัวอย่างเดิมหลัง merge PR `#199`–`#206`
-- **การรับโหลดผู้ใช้พร้อมกัน:** สคริปต์วัดความเร็วแบบผู้ใช้คนเดียวอยู่ใน [`loadtest/latency-sample.mjs`](../../loadtest/latency-sample.mjs) และผลดิบอยู่ใน [`docs/v7-evidence/`](../v7-evidence/) ส่วนการทดสอบ Load Test ด้วยผู้ใช้พร้อมกันหลายราย ([`loadtest/locustfile.py`](../../loadtest/locustfile.py)) ยังไม่มีผลรันจริงในบัญชี Production
+- **การรับโหลดผู้ใช้พร้อมกัน:** สคริปต์วัดความเร็วแบบผู้ใช้คนเดียวอยู่ใน [`loadtest/latency-sample.mjs`](../../loadtest/latency-sample.mjs) และผลดิบอยู่ใน [`docs/v7-evidence/`](../v7-evidence/) ส่วนการทดสอบ Load Test ด้วยผู้ใช้พร้อมกันหลายราย ([`loadtest/locustfile.py`](../../loadtest/locustfile.py)) ยังไม่มีผลรันจริงในบัญชี Production ส่วนผลวัดบนเครื่องด้วยผู้ใช้จำลอง 10 ถึง 200 รายอยู่ใน [`docs/load-test-results.md`](../load-test-results.md) (#150)
