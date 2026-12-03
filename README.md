@@ -32,12 +32,12 @@
 
 ## Architecture & Tech Stack
 
-![Current Deployed Architecture (V7)](docs/Perimeter_V7_architecture.drawio.png)
+![Current Deployed Architecture (V7)](docs/perimeterV7_architecture_final.drawio.png)
 
-[ไฟล์แผนภาพ V7 (.drawio)](docs/Perimeter_V7_architecture.drawio)
+[ไฟล์แผนภาพ V7 (.drawio.png)](docs/perimeterV7_architecture_final.drawio.png) *(เปิดแก้ไขใน draw.io / diagrams.net ได้โดยตรง)*
 
 > [!NOTE]
-> **สถานะสถาปัตยกรรม:** ปัจจุบันระบบที่ Deploy ใช้งานจริงบน Production (`ap-southeast-1`) รันสถาปัตยกรรม Serverless รุ่นล่าสุด (V4–V7) ครบทั้ง 14 Lambda Functions (รวม `get-graph`, `get-route`, `update-closure`), Amazon DynamoDB 4 ตาราง (รวม `SmartFacultyGraph`), Amazon Cognito, S3 Static Website และ GitHub Actions OIDC ภาพด้านบนแสดงโครงสร้างพื้นฐานรุ่น V3 ส่วนภาพ V7 ติดตามที่ ([#230](https://github.com/PhurinKaewpuangsek/perimeter/issues/230))
+> **สถานะสถาปัตยกรรม:** ปัจจุบันระบบที่ Deploy ใช้งานจริงบน Production (`ap-southeast-1`) รันสถาปัตยกรรม Serverless รุ่นล่าสุด (V4–V7) ครบทั้ง 14 Lambda Functions (รวม `get-graph`, `get-route`, `update-closure`), Amazon DynamoDB 4 ตาราง (รวม `SmartFacultyGraph`), Amazon Cognito, S3 Static Website และ GitHub Actions OIDC ตามแผนภาพด้านบน
 
 - **Frontend Client:** React 18, Vite, TypeScript, Tailwind CSS, Three.js (`@react-three/fiber`, `@react-three/drei`), Phosphor Icons (โฮสต์บน AWS S3 Static Website)
 - **Authentication & RBAC:** AWS Cognito User Pool (`admin`, `staff`, `user` groups — CloudFormation Identifier: `TorchUserPool`) ควบคุมการเข้าถึงด้วย JSON Web Tokens (IdToken / AccessToken)
