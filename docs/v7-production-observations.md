@@ -2,7 +2,7 @@
 
 หลักฐานนี้อ่านจากบัญชี AWS จริงของ stack `torch-v2` ใน ap-southeast-1 เมื่อ 3 ธ.ค. 2569 ด้วยคำสั่งอ่านอย่างเดียว ไม่มีการเขียนหรือแก้ค่าใด ๆ บน Production
 
-ใช้ประกอบรายงาน V7 หัวข้อ Architecture, Access Control, Operations และ Cost และแผนภาพ [Perimeter_V7_architecture.drawio.png](Perimeter_V7_architecture.drawio.png)
+ใช้ประกอบรายงาน V7 หัวข้อ Architecture, Access Control, Operations และ Cost และแผนภาพ [perimeterV7_architecture_final.drawio.png](perimeterV7_architecture_final.drawio.png)
 
 ## Access control ที่ API Gateway ใช้จริง
 
