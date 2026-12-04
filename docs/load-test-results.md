@@ -21,6 +21,21 @@
 
 Locust นับคำขอ route ที่ตอบ 200 แต่หาเส้นทางไม่พบเป็น failure ด้วย รอบที่ 200 users มี p95 รายเส้นทาง 3–4 ms และไม่มีข้อผิดพลาด ค่าสูงสุดรวม 71 ms ตามไฟล์ CSV
 
+## รันซ้ำพร้อมกราฟ / 3 ธันวาคม 2569 19:39–19:41 น. (UTC+7)
+
+รันซ้ำบนเครื่องเดิมด้วยคำสั่งในหัวข้อ "ทำซ้ำ" โค้ด Lambda เดียวกับ `d3e4096` และ seed เดิม (131 สถานที่, 219 กำหนดการ, 590 รายการกราฟ) เพิ่ม `--html` เพื่อให้ Locust สร้างรายงานที่มีกราฟ ภาพด้านล่างถ่ายจากรายงานนั้นโดยตรง ตัวเลขในตารางคัดจากแถว `Aggregated` ของ CSV รอบนี้
+
+| ผู้ใช้จำลอง | คำขอ | คำขอ/s | p50 (ms) | p95 (ms) | สูงสุด (ms) | ข้อผิดพลาด | ภาพรายงาน | ผลดิบ |
+|---:|---:|---:|---:|---:|---:|---:|---|---|
+| 10 | 1,264 | 33.36 | 1 | 2 | 135 | 0 (0%) | [PNG](v7-evidence/locust-local-rerun-10-users.png) | [CSV](v7-evidence/locust-local-rerun-10-users.csv) |
+| 50 | 6,664 | 168.93 | 1 | 2 | 60 | 0 (0%) | [PNG](v7-evidence/locust-local-rerun-50-users.png) | [CSV](v7-evidence/locust-local-rerun-50-users.csv) |
+| 100 | 13,073 | 330.84 | 2 | 7 | 114 | 0 (0%) | [PNG](v7-evidence/locust-local-rerun-100-users.png) | [CSV](v7-evidence/locust-local-rerun-100-users.csv) |
+| 200 | 25,074 | 638.99 | 2 | 6 | 256 | 0 (0%) | [PNG](v7-evidence/locust-local-rerun-200-users.png) | [CSV](v7-evidence/locust-local-rerun-200-users.csv) |
+
+ตัวเลขสองรอบไม่เท่ากันทุกตัว แต่ทั้งสองรอบไม่มีข้อผิดพลาด p95 รวมไม่เกิน 7 ms และคำขอ/s เพิ่มตามจำนวนผู้ใช้จำลอง ในรอบ 200 users กราฟ Response Times แสดง p95 ช่วงแรกสูงราว 100 ms แล้วลดเหลือไม่กี่ ms หลังผู้ใช้ครบ 200 ราย
+
+![Locust 200 users](v7-evidence/locust-local-rerun-200-users.png)
+
 ## ข้อจำกัด
 
 ตัวเลขเป็นการวัด loopback ผ่านโค้ดปัจจุบันและ DynamoDB Local จึงยังไม่ยืนยันจำนวนผู้ใช้ที่ Production รองรับ ประกอบการตีความคู่กับหลักฐานวัดบน Production แบบส่งทีละคำขอใน #237 การทดสอบนี้ยังไม่ครอบคลุม API Gateway throttling, Lambda cold starts, เครือข่ายจริง, การล็อกอิน, การเขียน และ Before–After แบบผู้ใช้พร้อมกัน
@@ -44,7 +59,7 @@ $results = Join-Path ([IO.Path]::GetTempPath()) 'perimeter-v7-locust-results'
 New-Item -ItemType Directory -Path $results -Force | Out-Null
 foreach ($users in 10,50,100,200) {
   $prefix = Join-Path $results "users-$users"
-  uv tool run --python 3.11 --from 'locust==2.48.0' locust -f loadtest/locust-local-read.py --headless -u $users -r 50 -t 40s --only-summary --csv $prefix
+  uv tool run --python 3.11 --from 'locust==2.48.0' locust -f loadtest/locust-local-read.py --headless -u $users -r 50 -t 40s --only-summary --csv $prefix --html "$prefix.html"
 }
 ```
 
